@@ -1,0 +1,233 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===== Design tokens (OKLCH). Warm cream neutrals + warm near-black ink + a
+   single amber accent. Status colors (success/warning/danger) are reserved for
+   transaction state. Shared token architecture with the Quorin house style. ===== */
+:root {
+  color-scheme: light;
+
+  --bg: oklch(0.986 0.013 95); /* warm cream */
+  --surface: oklch(0.999 0.005 95); /* warm white cards */
+  --surface-2: oklch(0.968 0.013 92); /* deeper cream panels/rail/header */
+  --fg: oklch(0.23 0.006 75); /* warm near-black ink */
+  --muted: oklch(0.47 0.012 75);
+  --border: oklch(0.9 0.012 92);
+
+  --accent: oklch(0.78 0.15 70); /* amber */
+  --accent-fg: oklch(0.23 0.006 75);
+
+  --success: oklch(0.6 0.13 152);
+  --warning: oklch(0.72 0.14 75);
+  --danger: oklch(0.58 0.2 25);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Fluid type scale (login / marketing surface only). */
+  --step-body: clamp(1rem, 0.97rem + 0.15vw, 1.0625rem);
+  --step-h1: clamp(2.4rem, 1.7rem + 3.4vw, 3.9rem);
+
+  --rail-w: 16rem;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --bg: oklch(0.2 0.006 75); /* warm charcoal */
+  --surface: oklch(0.235 0.007 75);
+  --surface-2: oklch(0.27 0.008 75);
+  --fg: oklch(0.95 0.01 90);
+  --muted: oklch(0.72 0.012 85);
+  --border: oklch(0.32 0.009 75);
+
+  --accent: oklch(0.8 0.15 70);
+  --accent-fg: oklch(0.2 0.006 75);
+
+  --success: oklch(0.7 0.14 152);
+  --warning: oklch(0.78 0.14 75);
+  --danger: oklch(0.68 0.18 25);
+}
+
+html[data-sidebar="collapsed"] {
+  --rail-w: 4.25rem;
+}
+
+@layer base {
+  body {
+    background-color: var(--bg);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  /* One consistent, visible focus ring across the app. */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 0;
+  }
+
+  /* Pressable feedback. */
+  button:active,
+  [role="button"]:active,
+  a[data-pressable]:active {
+    transform: scale(0.97);
+  }
+  button {
+    transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out),
+      border-color 150ms var(--ease-out), transform 120ms var(--ease-out),
+      box-shadow 150ms var(--ease-out);
+  }
+
+  /* Numbers are first-class: aligned, monospaced digits everywhere they matter. */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+}
+
+/* Subtle, reduced-motion-aware entrance for lists/grids. */
+@keyframes q-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.q-rise {
+  animation: q-rise 320ms var(--ease-out) both;
+}
+
+/* Live "system active" pulse. */
+.pulse-dot {
+  height: 7px;
+  width: 7px;
+  border-radius: 999px;
+  background: var(--success);
+  box-shadow: 0 0 0 0 color-mix(in oklch, var(--success) 55%, transparent);
+  animation: omni-pulse 1.9s var(--ease-out) infinite;
+  display: inline-block;
+}
+@keyframes omni-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--success) 55%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+/* ===== Collapsible sidebar rail ===== */
+@media (min-width: 1024px) {
+  .app-rail {
+    width: var(--rail-w);
+    transition: width 280ms var(--ease-out);
+  }
+  .app-main {
+    padding-left: var(--rail-w);
+    transition: padding-left 280ms var(--ease-out);
+  }
+}
+html[data-sidebar="collapsed"] .app-rail .rail-label {
+  display: none;
+}
+html[data-sidebar="collapsed"] .app-rail .rail-item,
+html[data-sidebar="collapsed"] .app-rail .rail-brand {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+html[data-sidebar="collapsed"] .app-rail .rail-actions {
+  flex-direction: column;
+}
+html[data-sidebar="collapsed"] .app-rail .rail-collapse-icon {
+  transform: rotate(180deg);
+}
+.rail-collapse-icon {
+  transition: transform 280ms var(--ease-out);
+}
+
+/* Sticky table header that stays legible while scrolling a long ledger. */
+.ledger-scroll {
+  max-height: 60vh;
+  overflow: auto;
+}
+.ledger-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-2);
+}
+
+/* ===== State tints — solid-hue text on a soft same-hue wash. Defined
+   explicitly (not via Tailwind alpha modifiers) so they behave identically
+   across the OKLCH token ramps in light and dark. ===== */
+.tint-success {
+  background: color-mix(in oklch, var(--success) 14%, transparent);
+  color: color-mix(in oklch, var(--success) 78%, var(--fg));
+}
+.tint-warning {
+  background: color-mix(in oklch, var(--warning) 18%, transparent);
+  color: color-mix(in oklch, var(--warning) 62%, var(--fg));
+}
+.tint-danger {
+  background: color-mix(in oklch, var(--danger) 14%, transparent);
+  color: color-mix(in oklch, var(--danger) 82%, var(--fg));
+}
+.tint-danger-solid {
+  background: var(--danger);
+  color: white;
+}
+.tint-muted {
+  background: color-mix(in oklch, var(--muted) 14%, transparent);
+  color: var(--muted);
+}
+.tint-accent {
+  background: color-mix(in oklch, var(--accent) 20%, transparent);
+  color: color-mix(in oklch, var(--accent) 60%, var(--fg));
+}
+.row-flagged {
+  background: color-mix(in oklch, var(--danger) 8%, transparent);
+}
+.row-pending {
+  background: color-mix(in oklch, var(--warning) 9%, transparent);
+}
+.row-handoff {
+  color: var(--muted);
+  font-style: italic;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  button:active,
+  [role="button"]:active {
+    transform: none;
+  }
+  .app-rail,
+  .app-main,
+  .rail-collapse-icon {
+    transition: none !important;
+  }
+}

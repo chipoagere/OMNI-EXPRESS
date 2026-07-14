@@ -1,0 +1,29 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+
+# env — keep .env.example, ignore real secrets
+.env
+.env*.local
+
+# local persisted store
+omni-data.json
+
+# stray secret notes (key already lives in .env.local)
+API KEY.txt
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
