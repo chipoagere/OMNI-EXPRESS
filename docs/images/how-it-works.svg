@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" font-family="-apple-system, 'Segoe UI', system-ui, sans-serif">
+  <rect width="1200" height="560" fill="#FAF6EC"/>
+  <text x="40" y="52" font-size="22" font-weight="700" fill="#2A2620">How money flows through OMNI EXPRESS</text>
+  <text x="40" y="78" font-size="14" fill="#6E685D">A chat message becomes a verified, reconciled ledger entry. Nothing is released until a person proves who they are.</text>
+
+  <!-- Stage helper boxes -->
+  <!-- 1. WhatsApp message -->
+  <g transform="translate(40,120)">
+    <rect width="200" height="150" fill="#FFFDF8" stroke="#E5DECE"/>
+    <rect width="200" height="6" fill="#2E9C68"/>
+    <text x="16" y="36" font-size="12" letter-spacing="1" fill="#6E685D">STEP 1 · FIELD GROUP</text>
+    <text x="16" y="62" font-size="15" font-weight="600" fill="#2A2620">WhatsApp message</text>
+    <rect x="16" y="78" width="168" height="54" fill="#F2ECDE" stroke="#E5DECE"/>
+    <text x="26" y="100" font-size="12" fill="#2A2620" font-style="italic">"i want to send</text>
+    <text x="26" y="118" font-size="12" fill="#2A2620" font-style="italic">8000 dollars"</text>
+  </g>
+
+  <!-- 2. AI parse -->
+  <g transform="translate(290,120)">
+    <rect width="200" height="150" fill="#FFFDF8" stroke="#E5DECE"/>
+    <rect width="200" height="6" fill="#E29A34"/>
+    <text x="16" y="36" font-size="12" letter-spacing="1" fill="#6E685D">STEP 2 · INGEST</text>
+    <text x="16" y="62" font-size="15" font-weight="600" fill="#2A2620">AI reads intent</text>
+    <text x="16" y="88" font-size="12" fill="#6E685D">OpenRouter turns plain</text>
+    <text x="16" y="105" font-size="12" fill="#6E685D">words into a structured</text>
+    <text x="16" y="122" font-size="12" fill="#6E685D">cash-in / cash-out.</text>
+  </g>
+
+  <!-- 3. Pending -->
+  <g transform="translate(540,120)">
+    <rect width="200" height="150" fill="#FFFDF8" stroke="#E5DECE"/>
+    <rect width="200" height="6" fill="#C28F1E"/>
+    <text x="16" y="36" font-size="12" letter-spacing="1" fill="#6E685D">STEP 3 · ON ACCOUNT</text>
+    <text x="16" y="62" font-size="15" font-weight="600" fill="#2A2620">Pending entry</text>
+    <g transform="translate(16,80)">
+      <rect width="72" height="22" fill="#F4E7C4"/>
+      <text x="12" y="16" font-size="11" font-weight="700" fill="#C28F1E">PENDING</text>
+    </g>
+    <text x="16" y="124" font-size="12" fill="#6E685D">Attributed to the sender's</text>
+    <text x="16" y="140" font-size="12" fill="#6E685D">linked OMNI account.</text>
+  </g>
+
+  <!-- 4. Verification wall -->
+  <g transform="translate(790,120)">
+    <rect width="200" height="150" fill="#FFFDF8" stroke="#E29A34" stroke-width="2"/>
+    <rect width="200" height="6" fill="#E29A34"/>
+    <text x="16" y="36" font-size="12" letter-spacing="1" fill="#6E685D">STEP 4 · THE WALL</text>
+    <text x="16" y="62" font-size="15" font-weight="600" fill="#2A2620">Verification</text>
+    <text x="16" y="86" font-size="12" fill="#2A2620">🔑  Password</text>
+    <text x="16" y="108" font-size="12" fill="#2A2620">👆  Biometric passkey</text>
+    <text x="16" y="130" font-size="12" fill="#2A2620">🪪  AI ID scan</text>
+  </g>
+
+  <!-- 5. Reconciled ledger -->
+  <g transform="translate(1040,120)">
+    <rect width="120" height="150" fill="#FFFDF8" stroke="#E5DECE"/>
+    <rect width="120" height="6" fill="#2E9C68"/>
+    <text x="16" y="36" font-size="12" letter-spacing="1" fill="#6E685D">STEP 5</text>
+    <g transform="translate(16,52)">
+      <rect width="80" height="22" fill="#DCEEE2"/>
+      <text x="9" y="16" font-size="11" font-weight="700" fill="#2E9C68">VERIFIED</text>
+    </g>
+    <text x="16" y="102" font-size="13" font-weight="600" fill="#2A2620">Reconciled</text>
+    <text x="16" y="120" font-size="13" font-weight="600" fill="#2A2620">ledger</text>
+    <text x="16" y="142" font-size="11" fill="#6E685D">running float</text>
+  </g>
+
+  <!-- Arrows between stages -->
+  <g fill="#E29A34">
+    <path d="M244 195 l18 0 l0 -6 l12 9 l-12 9 l0 -6 l-18 0 z"/>
+    <path d="M494 195 l18 0 l0 -6 l12 9 l-12 9 l0 -6 l-18 0 z"/>
+    <path d="M744 195 l18 0 l0 -6 l12 9 l-12 9 l0 -6 l-18 0 z"/>
+    <path d="M994 195 l18 0 l0 -6 l12 9 l-12 9 l0 -6 l-18 0 z"/>
+  </g>
+
+  <!-- AI oversight band -->
+  <g transform="translate(40,320)">
+    <rect width="1120" height="94" fill="#F2ECDE" stroke="#E5DECE"/>
+    <rect width="6" height="94" fill="#CE3F2B"/>
+    <text x="26" y="34" font-size="13" letter-spacing="1" fill="#6E685D">AI OVERSIGHT · THE FRAUD ENGINE (ALWAYS ON)</text>
+    <g transform="translate(26,48)">
+      <rect width="150" height="30" fill="#F5D8D1"/>
+      <text x="12" y="20" font-size="12" font-weight="700" fill="#CE3F2B">⚠ HIGH VOLUME</text>
+    </g>
+    <text x="188" y="68" font-size="13" fill="#2A2620">WhatsApp amount &gt; $5,000 is auto-flagged for review.</text>
+    <g transform="translate(600,48)">
+      <rect width="160" height="30" fill="#F5D8D1"/>
+      <text x="12" y="20" font-size="12" font-weight="700" fill="#CE3F2B">⚠ NEGATIVE FLOAT</text>
+    </g>
+    <text x="772" y="68" font-size="13" fill="#2A2620">Running float below $0 → inject liquidity before hand-off.</text>
+  </g>
+
+  <!-- Hand-off note -->
+  <g transform="translate(40,438)">
+    <rect width="1120" height="82" fill="#FFFDF8" stroke="#E5DECE"/>
+    <rect width="6" height="82" fill="#6E685D"/>
+    <text x="26" y="34" font-size="13" letter-spacing="1" fill="#6E685D">MIDNIGHT HAND-OFF</text>
+    <text x="26" y="60" font-size="14" fill="#2A2620">Every batch day ends with an automated <tspan font-weight="700">TRANSFERRED TO GODWN BATCH</tspan> entry that sweeps the remaining float back to $0 — so each day starts clean and every dollar is accounted for.</text>
+  </g>
+</svg>

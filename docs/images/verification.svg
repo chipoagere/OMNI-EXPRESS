@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" font-family="-apple-system, 'Segoe UI', system-ui, sans-serif">
+  <rect width="1200" height="600" fill="#FAF6EC"/>
+  <text x="40" y="50" font-size="22" font-weight="700" fill="#2A2620">Verification is a wall, not a suggestion</text>
+  <text x="40" y="76" font-size="14" fill="#6E685D">Every pending collection is authorized with one of three real methods before the money is released.</text>
+
+  <!-- Modal mockup -->
+  <g transform="translate(40,110)">
+    <rect width="440" height="420" fill="#FFFDF8" stroke="#E5DECE"/>
+    <rect width="440" height="46" fill="#F2ECDE"/>
+    <text x="20" y="30" font-size="14" font-weight="700" fill="#2A2620">Authorize collection</text>
+    <text x="418" y="30" font-size="16" text-anchor="end" fill="#6E685D">✕</text>
+
+    <!-- tx summary -->
+    <g transform="translate(20,64)">
+      <rect width="400" height="56" fill="#F2ECDE" stroke="#E5DECE"/>
+      <text x="14" y="24" font-size="13" font-weight="600" fill="#2A2620">Jethro</text>
+      <text x="14" y="42" font-size="11" font-family="ui-monospace, monospace" fill="#6E685D">OMX-1023 · Jun 05 08:10</text>
+      <text x="386" y="36" font-size="18" font-weight="700" text-anchor="end" fill="#2E9C68">+ $4,200</text>
+    </g>
+    <text x="20" y="142" font-size="11.5" fill="#6E685D">Prove the rightful individual is collecting. Choose one method.</text>
+
+    <!-- method tabs -->
+    <g transform="translate(20,154)">
+      <rect width="133" height="34" fill="#FFFDF8" stroke="#E5DECE"/><text x="66" y="22" font-size="12" font-weight="700" text-anchor="middle" fill="#2A2620">Password</text>
+      <rect x="133" width="134" height="34" fill="#F2ECDE" stroke="#E5DECE"/><text x="200" y="22" font-size="12" font-weight="600" text-anchor="middle" fill="#6E685D">Biometric</text>
+      <rect x="267" width="133" height="34" fill="#F2ECDE" stroke="#E5DECE"/><text x="333" y="22" font-size="12" font-weight="600" text-anchor="middle" fill="#6E685D">ID scan</text>
+    </g>
+
+    <!-- password panel -->
+    <g transform="translate(20,204)">
+      <text x="0" y="14" font-size="11" fill="#6E685D">Account password</text>
+      <rect x="0" y="22" width="400" height="38" fill="#FFFDF8" stroke="#E29A34" stroke-width="1.5"/>
+      <text x="14" y="46" font-size="14" letter-spacing="2" fill="#2A2620">••••••••</text>
+      <rect x="0" y="74" width="400" height="40" fill="#E29A34"/>
+      <text x="200" y="99" font-size="13" font-weight="700" text-anchor="middle" fill="#2A2620">Verify &amp; collect</text>
+    </g>
+    <text x="20" y="352" font-size="11" fill="#6E685D">The modal opens from any Pending row's</text>
+    <text x="20" y="368" font-size="11" fill="#6E685D">Verify button, in the Agent Console.</text>
+  </g>
+
+  <!-- Three methods explained -->
+  <g transform="translate(520,110)">
+    <g transform="translate(0,0)">
+      <rect width="640" height="128" fill="#FFFDF8" stroke="#E5DECE"/>
+      <rect width="6" height="128" fill="#2A2620"/>
+      <text x="26" y="36" font-size="28">🔑</text>
+      <text x="72" y="34" font-size="16" font-weight="700" fill="#2A2620">Password</text>
+      <text x="72" y="58" font-size="12.5" fill="#6E685D">Your OMNI account password. The quickest method — always</text>
+      <text x="72" y="76" font-size="12.5" fill="#6E685D">available, no device setup required.</text>
+      <g transform="translate(72,92)"><rect width="150" height="22" fill="#DCEEE2"/><text x="10" y="16" font-size="10.5" font-weight="700" fill="#2E9C68">ALWAYS AVAILABLE</text></g>
+    </g>
+    <g transform="translate(0,144)">
+      <rect width="640" height="128" fill="#FFFDF8" stroke="#E5DECE"/>
+      <rect width="6" height="128" fill="#2A2620"/>
+      <text x="26" y="36" font-size="28">👆</text>
+      <text x="72" y="34" font-size="16" font-weight="700" fill="#2A2620">Biometric passkey</text>
+      <text x="72" y="58" font-size="12.5" fill="#6E685D">A <tspan font-weight="700">real WebAuthn passkey</tspan> — Windows Hello, Touch ID, or</text>
+      <text x="72" y="76" font-size="12.5" fill="#6E685D">fingerprint. Register once under Account Security.</text>
+      <g transform="translate(72,92)"><rect width="180" height="22" fill="#F7E7C6"/><text x="10" y="16" font-size="10.5" font-weight="700" fill="#C28F1E">REGISTER ON THIS DEVICE</text></g>
+    </g>
+    <g transform="translate(0,288)">
+      <rect width="640" height="128" fill="#FFFDF8" stroke="#E5DECE"/>
+      <rect width="6" height="128" fill="#2A2620"/>
+      <text x="26" y="36" font-size="28">🪪</text>
+      <text x="72" y="34" font-size="16" font-weight="700" fill="#2A2620">AI national-ID scan</text>
+      <text x="72" y="58" font-size="12.5" fill="#6E685D">Capture or upload your ID. <tspan font-weight="700">OpenRouter vision</tspan> reads the name</text>
+      <text x="72" y="76" font-size="12.5" fill="#6E685D">and ID number and matches them to your account record.</text>
+      <g transform="translate(72,92)"><rect width="150" height="22" fill="#F7E7C6"/><text x="10" y="16" font-size="10.5" font-weight="700" fill="#C28F1E">NEEDS OPENROUTER KEY</text></g>
+    </g>
+  </g>
+</svg>

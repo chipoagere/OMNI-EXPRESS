@@ -4,6 +4,9 @@ WhatsApp-native cash-in / cash-out liquidity network with per-transaction
 verification (password, real biometric passkey, AI ID scan) and AI oversight.
 Next.js 15 + Tailwind, matching the Quorin house style.
 
+📖 **[Read the illustrated User Manual →](docs/)** — a full walkthrough of every screen
+for field agents, managers, and executives.
+
 ## Run it
 
 ```bash
