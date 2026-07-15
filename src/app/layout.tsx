@@ -6,6 +6,7 @@ import { Toaster } from "sonner";
 import "./globals.css";
 import { themeInitScript } from "@/components/theme";
 import { sidebarInitScript } from "@/app/(app)/Sidebar";
+import CookieNotice from "@/components/CookieNotice";
 
 const display = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -15,9 +16,11 @@ const display = Bricolage_Grotesque({
 });
 
 export const metadata: Metadata = {
-  title: "OMNI EXPRESS — Liquidity & Runner Network",
+  title: "OMNI EXPRESS",
   description:
-    "WhatsApp-native cash-in / cash-out liquidity network with per-transaction verification and AI oversight.",
+    "Cash deposit and collection ledger with per-transaction verification.",
+  // Internal financial tool — never indexed.
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -33,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="font-sans">
         {children}
+        <CookieNotice />
         <Toaster position="bottom-right" closeButton richColors theme="system" />
       </body>
     </html>

@@ -137,6 +137,16 @@ export default function LoginClient({
             </Link>
           </p>
 
+          <p className="mt-6 text-xs text-muted">
+            <Link href="/privacy" className="underline underline-offset-4 hover:text-fg">
+              Privacy policy
+            </Link>
+            {" · "}
+            <Link href="/terms" className="underline underline-offset-4 hover:text-fg">
+              Terms of service
+            </Link>
+          </p>
+
           {showDemo && (
             <div className="mt-6 border border-border bg-surface-2 p-4">
               <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted">

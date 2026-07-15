@@ -116,6 +116,17 @@ export default function RegisterClient({
             </Field>
           </div>
           {error && <p className="text-sm text-danger">{error}</p>}
+          <p className="text-xs text-muted">
+            By creating an account you agree to the{" "}
+            <Link href="/terms" className="underline underline-offset-4 hover:text-fg">
+              Terms of Service
+            </Link>{" "}
+            and the{" "}
+            <Link href="/privacy" className="underline underline-offset-4 hover:text-fg">
+              Privacy Policy
+            </Link>
+            .
+          </p>
           <Button type="submit" loading={loading} className="w-full">
             {loading
               ? "Creating account…"

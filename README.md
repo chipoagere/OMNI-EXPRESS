@@ -41,6 +41,7 @@ Open http://localhost:3000.
 | Branches | Manager/Owner | Add branches; register each branch's agent WhatsApp numbers |
 | Import records | Manager/Owner | Paste/upload old records; preview; import |
 | Settings | Manager/Owner | Business name, OMNI number, fee, caps, flag threshold; Start fresh |
+| /privacy · /terms | Public | Plain-language privacy policy & terms (templates — have a lawyer review before launch) |
 
 ## What is real
 
