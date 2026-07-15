@@ -8,7 +8,18 @@ import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/theme";
 import LogoutButton from "@/components/LogoutButton";
 
-export type IconKey = "console" | "overview" | "reports" | "verify" | "account";
+export type IconKey =
+  | "console"
+  | "overview"
+  | "reports"
+  | "verify"
+  | "account"
+  | "list"
+  | "customers"
+  | "flag"
+  | "branches"
+  | "settings"
+  | "import";
 export type NavItem = { href: string; label: string; icon: IconKey };
 
 const RAIL_KEY = "omni_sidebar";
@@ -31,6 +42,16 @@ const ICONS: Record<IconKey, React.ReactNode> = {
   account: (
     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" />
   ),
+  list: <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />,
+  customers: (
+    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+  ),
+  flag: <path d="M4 22V4c0-.6.4-1 1-1h13l-2.5 4L18 11H5" />,
+  branches: <path d="M3 21h18M5 21V8l7-5 7 5v13M9.5 21v-6h5v6" />,
+  settings: (
+    <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1.5 14h5M9.5 8h5M17.5 16h5" />
+  ),
+  import: <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />,
 };
 
 function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
@@ -100,12 +121,14 @@ function Panel({
   items,
   userName,
   roleLabel,
+  businessName,
   onNavigate,
   collapsible,
 }: {
   items: NavItem[];
   userName: string;
   roleLabel: string;
+  businessName: string;
   onNavigate?: () => void;
   collapsible?: boolean;
 }) {
@@ -114,8 +137,8 @@ function Panel({
       <div className="rail-brand flex items-center gap-2.5 border-b border-border px-5 py-4">
         <Logo className="h-7 w-7 shrink-0 text-fg" />
         <div className="rail-label min-w-0">
-          <div className="text-sm font-bold leading-tight tracking-[0.12em] text-fg">
-            OMNI EXPRESS
+          <div className="truncate text-sm font-bold leading-tight tracking-[0.12em] text-fg uppercase">
+            {businessName}
           </div>
           <div className="flex items-center gap-1.5 text-xs text-muted">
             <span className="pulse-dot" /> System active
@@ -150,6 +173,7 @@ export default function Sidebar(props: {
   items: NavItem[];
   userName: string;
   roleLabel: string;
+  businessName: string;
 }) {
   const [open, setOpen] = useState(false);
   const reduce = useReducedMotion();
@@ -163,7 +187,9 @@ export default function Sidebar(props: {
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface-2/90 px-4 py-3 backdrop-blur-sm lg:hidden">
         <div className="flex items-center gap-2">
           <Logo className="h-7 w-7 text-fg" />
-          <span className="text-sm font-bold tracking-[0.12em] text-fg">OMNI EXPRESS</span>
+          <span className="text-sm font-bold uppercase tracking-[0.12em] text-fg">
+            {props.businessName}
+          </span>
         </div>
         <button
           onClick={() => setOpen(true)}

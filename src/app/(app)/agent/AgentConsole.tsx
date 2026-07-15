@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -10,22 +11,17 @@ import {
   Field,
   Input,
   PageHeader,
+  Select,
   StatusBadge,
-  Textarea,
 } from "@/components/ui";
 import Modal from "@/components/Modal";
 import LedgerTable from "@/components/LedgerTable";
+import AiChat from "@/components/AiChat";
 import { ProcessedTransaction } from "@/lib/types";
 import type { IdScanResult } from "@/lib/ai";
 import { signedUsd, usd } from "@/lib/format";
 import { authenticatePasskey, registerPasskey } from "@/lib/webauthn-client";
 import { fileToScaledDataUrl } from "@/lib/image-client";
-
-const EXAMPLES = [
-  "i want to send 8000 dollars",
-  "cash out 2700 for Longchen",
-  "Arlene received 1,500",
-];
 
 interface AgentUser {
   name: string;
@@ -36,62 +32,156 @@ interface AgentUser {
   passkeyCount: number;
   idVerified: boolean;
 }
+interface BranchInfo {
+  id: string;
+  name: string;
+  float: number;
+  cap: number;
+  overCap: boolean;
+  negative: boolean;
+  cashIn: number;
+  cashOut: number;
+}
+interface CustomerLite {
+  id: string;
+  name: string;
+  balance: number;
+}
+interface BranchLite {
+  id: string;
+  name: string;
+}
 
+type Action = "deposit" | "collect" | "transfer" | null;
 type VMethod = "password" | "passkey" | "document";
 
 export default function AgentConsole({
   user,
+  branch,
+  customers,
+  branches,
   mine,
 }: {
   user: AgentUser;
+  branch: BranchInfo;
+  customers: CustomerLite[];
+  branches: BranchLite[];
   mine: ProcessedTransaction[];
 }) {
   const router = useRouter();
 
-  const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
+  const [action, setAction] = useState<Action>(null);
+  const [busy, setBusy] = useState(false);
 
-  // account security (onboarding)
+  // deposit form
+  const [depName, setDepName] = useState("");
+  const [depAmt, setDepAmt] = useState("");
+  // collect form
+  const [colName, setColName] = useState("");
+  const [colCollector, setColCollector] = useState("");
+  const [colAmt, setColAmt] = useState("");
+  // transfer form
+  const [trfTo, setTrfTo] = useState(branches[0]?.id ?? "");
+  const [trfAmt, setTrfAmt] = useState("");
+
+  // receipt after a deposit
+  const [receipt, setReceipt] = useState<{ id: string; name: string; credited: number } | null>(null);
+
+  // account security
   const [registering, setRegistering] = useState(false);
   const [onboardScanning, setOnboardScanning] = useState(false);
   const onboardFileRef = useRef<HTMLInputElement>(null);
 
-  // verification modal
+  // verification (authorize a collection)
   const [target, setTarget] = useState<ProcessedTransaction | null>(null);
   const [vmethod, setVmethod] = useState<VMethod>("password");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
   const [scanResult, setScanResult] = useState<IdScanResult | null>(null);
   const modalFileRef = useRef<HTMLInputElement>(null);
 
   const pending = useMemo(
-    () => mine.filter((r) => r.kind === "txn" && !r.verified),
+    () => mine.filter((r) => r.kind === "collection" && !r.verified),
     [mine]
   );
-  const verifiedCount = mine.filter((r) => r.verified && r.kind === "txn").length;
 
-  async function send() {
-    if (!draft.trim()) return;
-    setSending(true);
+  const colAvailable = useMemo(() => {
+    const c = customers.find((x) => x.name.toLowerCase() === colName.trim().toLowerCase());
+    return c?.balance ?? null;
+  }, [customers, colName]);
+
+  function resetForms() {
+    setDepName("");
+    setDepAmt("");
+    setColName("");
+    setColCollector("");
+    setColAmt("");
+    setTrfAmt("");
+  }
+
+  async function post(url: string, body: unknown) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Something went wrong");
+    return data;
+  }
+
+  async function submitDeposit() {
+    const amt = Number(depAmt);
+    if (!depName.trim() || !(amt > 0)) return;
+    setBusy(true);
     try {
-      const res = await fetch("/api/webhook/whatsapp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: draft }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not ingest message");
-      const t = data.tx;
-      const by = data.interpretation?.source === "openrouter" ? "AI understood" : "Parsed";
-      toast.success(
-        `${by} → ${t.type === "cash-in" ? "CASH-IN" : "CASH-OUT"} ${usd(t.amount)} · ${t.runner}`
-      );
-      setDraft("");
+      const data = await post("/api/tx/deposit", { customerName: depName, amount: amt });
+      setReceipt({ id: data.tx.id, name: depName.trim(), credited: data.credited });
+      toast.success(`Deposit taken · ${usd(amt)} for ${depName.trim()}`);
+      setAction(null);
+      resetForms();
       router.refresh();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Ingest failed");
+      toast.error(e instanceof Error ? e.message : "Deposit failed");
     } finally {
-      setSending(false);
+      setBusy(false);
+    }
+  }
+
+  async function submitCollect() {
+    const amt = Number(colAmt);
+    if (!colName.trim() || !(amt > 0)) return;
+    setBusy(true);
+    try {
+      await post("/api/tx/collect", {
+        customerName: colName,
+        collectorName: colCollector,
+        amount: amt,
+      });
+      toast.success(`Payout ready · confirm the collector's ID below to release ${usd(amt)}`);
+      setAction(null);
+      resetForms();
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Payout failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitTransfer() {
+    const amt = Number(trfAmt);
+    if (!trfTo || !(amt > 0)) return;
+    setBusy(true);
+    try {
+      const data = await post("/api/tx/transfer", { toBranchId: trfTo, amount: amt });
+      toast.success(`Sent ${usd(amt)} to ${data.toBranch}`);
+      setAction(null);
+      resetForms();
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Transfer failed");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -124,9 +214,7 @@ export default function AgentConsole({
       if (data.ok) {
         toast.success(data.message);
         router.refresh();
-      } else {
-        toast.error(data.message);
-      }
+      } else toast.error(data.message);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "ID scan failed");
     } finally {
@@ -145,14 +233,8 @@ export default function AgentConsole({
     if (!target || password.trim().length < 4) return;
     setBusy(true);
     try {
-      const res = await fetch("/api/tx/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: target.id, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Verification failed");
-      toast.success(`Verified ${usd(target.amount)} with password`);
+      await post("/api/tx/verify", { id: target.id, password });
+      toast.success(`Released ${usd(target.amount)} to ${target.collectorName ?? "collector"}`);
       setTarget(null);
       router.refresh();
     } catch (e) {
@@ -167,7 +249,7 @@ export default function AgentConsole({
     setBusy(true);
     try {
       await authenticatePasskey(target.id);
-      toast.success(`Verified ${usd(target.amount)} with biometric passkey`);
+      toast.success(`Released ${usd(target.amount)} with biometric`);
       setTarget(null);
       router.refresh();
     } catch (e) {
@@ -193,11 +275,9 @@ export default function AgentConsole({
       const data = (await res.json()) as IdScanResult;
       setScanResult(data);
       if (data.ok) {
-        toast.success(`Verified ${usd(target.amount)} with ID scan`);
+        toast.success(`Released ${usd(target.amount)} after ID check`);
         router.refresh();
-      } else {
-        toast.error(data.message);
-      }
+      } else toast.error(data.message);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "ID scan failed");
     } finally {
@@ -205,45 +285,150 @@ export default function AgentConsole({
     }
   }
 
+  const canPayOut = branch.float;
+
   return (
     <>
-      <PageHeader
-        title="Agent Console"
-        subtitle={`Signed in as ${user.name}. Confirm the money you handled.`}
-      >
-        <Badge tone="success">
-          <span className="pulse-dot mr-1" /> WhatsApp linked
-        </Badge>
+      <PageHeader title={`${branch.name} branch`} subtitle={`Signed in as ${user.name}.`}>
+        {branch.negative ? (
+          <Badge tone="danger-solid">Out of cash</Badge>
+        ) : branch.overCap ? (
+          <Badge tone="danger-solid">Over cash cap</Badge>
+        ) : (
+          <Badge tone="success">
+            <span className="pulse-dot mr-1" /> Open
+          </Badge>
+        )}
       </PageHeader>
 
-      {/* Connection / account facts */}
-      <div className="mb-4 grid gap-px border border-border bg-border sm:grid-cols-4">
-        {[
-          ["WhatsApp number", user.whatsapp],
-          ["National ID", user.nationalId],
-          ["Email", user.email],
-          ["Awaiting verification", `${pending.length}`],
-        ].map(([label, value]) => (
-          <div key={label} className="bg-surface p-4">
-            <div className="text-[11px] uppercase tracking-wide text-muted">{label}</div>
-            <div className="tnum mt-1 truncate text-sm font-semibold text-fg">{value}</div>
+      {/* Big money summary */}
+      <div className="mb-4 grid gap-px border border-border bg-border sm:grid-cols-3">
+        <div className="bg-surface p-5">
+          <div className="text-xs uppercase tracking-wide text-muted">Cash in this branch</div>
+          <div className={`tnum mt-1 text-3xl font-semibold ${branch.negative ? "text-danger" : "text-fg"}`}>
+            {usd(branch.float)}
           </div>
-        ))}
+          <div className="text-xs text-muted">You can pay out up to {usd(Math.max(0, canPayOut))}</div>
+        </div>
+        <div className="bg-surface p-5">
+          <div className="text-xs uppercase tracking-wide text-muted">Taken in</div>
+          <div className="tnum mt-1 text-3xl font-semibold text-success">{usd(branch.cashIn)}</div>
+          <div className="text-xs text-muted">deposits received here</div>
+        </div>
+        <div className="bg-surface p-5">
+          <div className="text-xs uppercase tracking-wide text-muted">Paid out</div>
+          <div className="tnum mt-1 text-3xl font-semibold text-danger">{usd(branch.cashOut)}</div>
+          <div className="text-xs text-muted">collections paid here</div>
+        </div>
+      </div>
+
+      {/* Three big actions */}
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <button
+          onClick={() => setAction("deposit")}
+          className="group flex flex-col items-start gap-1 border border-border bg-surface p-5 text-left shadow-sm transition hover:border-accent"
+        >
+          <span className="grid h-10 w-10 place-items-center bg-success/15 text-success">＋</span>
+          <span className="mt-1 text-base font-semibold">Take a deposit</span>
+          <span className="text-xs text-muted">Someone brings in cash</span>
+        </button>
+        <button
+          onClick={() => setAction("collect")}
+          className="group flex flex-col items-start gap-1 border border-border bg-surface p-5 text-left shadow-sm transition hover:border-accent"
+        >
+          <span className="grid h-10 w-10 place-items-center bg-danger/15 text-danger">￭</span>
+          <span className="mt-1 text-base font-semibold">Pay out cash</span>
+          <span className="text-xs text-muted">Someone collects money</span>
+        </button>
+        <button
+          onClick={() => setAction("transfer")}
+          className="group flex flex-col items-start gap-1 border border-border bg-surface p-5 text-left shadow-sm transition hover:border-accent"
+        >
+          <span className="grid h-10 w-10 place-items-center bg-accent/20 text-accent">⇄</span>
+          <span className="mt-1 text-base font-semibold">Send cash to a branch</span>
+          <span className="text-xs text-muted">Move money between branches</span>
+        </button>
+      </div>
+
+      {/* Receipt ready */}
+      {receipt && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-success/40 tint-success p-4">
+          <div className="text-sm">
+            Deposit recorded for <span className="font-semibold">{receipt.name}</span> ·{" "}
+            {usd(receipt.credited)} credited.
+          </div>
+          <div className="flex items-center gap-2">
+            <Link href={`/invoice/${receipt.id}`} target="_blank">
+              <Button variant="primary">Print receipt</Button>
+            </Link>
+            <Button variant="ghost" onClick={() => setReceipt(null)}>
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        {/* Authorize queue */}
+        <Card
+          title="Confirm payouts"
+          action={<Badge tone={pending.length ? "warning" : "success"}>{pending.length} to confirm</Badge>}
+        >
+          {pending.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted">
+              Nothing waiting. Payouts you record appear here to confirm the collector&apos;s ID.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {pending.map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-3 border border-border p-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-sm font-medium text-fg">
+                        {r.collectorName ?? "Collector"}
+                      </span>
+                      <StatusBadge status={r.status} />
+                    </div>
+                    <div className="text-xs text-muted">
+                      from {r.customerName ?? "account"} · {r.dateLabel} {r.time}
+                    </div>
+                    {r.flagReason && <div className="text-xs text-danger">⚠ {r.flagReason}</div>}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="tnum text-sm font-semibold text-danger">
+                      {signedUsd(r.amount, "cash-out")}
+                    </span>
+                    <Button variant="secondary" onClick={() => openVerify(r)}>
+                      Confirm
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        {/* Ask OMNI */}
+        <AiChat
+          suggestions={[
+            "How much does Tendai Moyo have?",
+            "Who collected from Tendai and when?",
+            `How much cash does ${branch.name} hold?`,
+          ]}
+        />
       </div>
 
       {/* Account security */}
-      <Card title="Account Security" className="mb-4">
+      <Card title="Your security" className="mb-4">
         <p className="mb-3 text-xs text-muted">
-          Secure collections with a real device passkey and an AI-scanned national ID.
+          Protect payouts with a device passkey and an AI-checked national ID.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex items-center justify-between border border-border p-3">
             <div>
               <div className="text-sm font-medium">Biometric passkey</div>
               <div className="text-xs text-muted">
-                {user.hasPasskey
-                  ? `${user.passkeyCount} registered on this account`
-                  : "Windows Hello / Touch ID / fingerprint"}
+                {user.hasPasskey ? `${user.passkeyCount} on this account` : "Windows Hello / fingerprint"}
               </div>
             </div>
             {user.hasPasskey ? (
@@ -254,10 +439,9 @@ export default function AgentConsole({
               </Button>
             )}
           </div>
-
           <div className="flex items-center justify-between border border-border p-3">
             <div>
-              <div className="text-sm font-medium">National ID (AI scan)</div>
+              <div className="text-sm font-medium">National ID (AI check)</div>
               <div className="text-xs text-muted">
                 {user.idVerified ? "Verified against your record" : "Scan to verify identity"}
               </div>
@@ -265,146 +449,163 @@ export default function AgentConsole({
             {user.idVerified ? (
               <Badge tone="success">Verified</Badge>
             ) : (
-              <Button
-                variant="secondary"
-                loading={onboardScanning}
-                onClick={() => onboardFileRef.current?.click()}
-              >
+              <Button variant="secondary" loading={onboardScanning} onClick={() => onboardFileRef.current?.click()}>
                 Scan ID
               </Button>
             )}
-            <input
-              ref={onboardFileRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              hidden
-              onChange={onOnboardId}
-            />
+            <input ref={onboardFileRef} type="file" accept="image/*" capture="environment" hidden onChange={onOnboardId} />
           </div>
         </div>
       </Card>
 
-      <div className="mb-6 grid gap-4 lg:grid-cols-2">
-        {/* WhatsApp gateway simulator */}
-        <Card title="WhatsApp Gateway Simulator">
-          <p className="mb-3 text-xs text-muted">
-            Type a message the way a member would in the treasury group — plain words, no
-            commands. OpenRouter reads the intent, turns it into a pending cash-in / cash-out,
-            and it lands below to verify. Real Meta Cloud API messages arrive the same way once
-            WHATSAPP_* is configured.
-          </p>
-          <Textarea
-            rows={3}
-            placeholder="i want to send 8000 dollars"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                e.preventDefault();
-                send();
-              }
-            }}
-          />
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {EXAMPLES.map((ex) => (
-              <button
-                key={ex}
-                type="button"
-                onClick={() => setDraft(ex)}
-                className="rounded-none border border-border bg-surface-2 px-2 py-1 font-mono text-xs text-muted transition-colors hover:text-fg"
-              >
-                {ex}
-              </button>
-            ))}
-          </div>
-          <Button loading={sending} onClick={send} className="mt-3 w-full">
-            Send webhook
-          </Button>
-        </Card>
-
-        {/* Verification queue */}
-        <Card
-          title="Verification Queue"
-          action={
-            <Badge tone={pending.length ? "warning" : "success"}>{pending.length} awaiting</Badge>
-          }
-        >
-          {pending.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted">
-              Nothing to verify. {verifiedCount} collections confirmed.
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {pending.map((r) => (
-                <li
-                  key={r.id}
-                  className="flex items-center justify-between gap-3 border border-border p-3"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-medium text-fg">{r.runner}</span>
-                      <StatusBadge status={r.status} />
-                    </div>
-                    <div className="tnum font-mono text-xs text-muted">
-                      {r.id} · {r.dateLabel} {r.time}
-                    </div>
-                    {r.flagReason && <div className="text-xs text-danger">⚠ {r.flagReason}</div>}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-3">
-                    <span
-                      className={`tnum text-sm font-semibold ${
-                        r.type === "cash-in" ? "text-success" : "text-danger"
-                      }`}
-                    >
-                      {signedUsd(r.amount, r.type)}
-                    </span>
-                    <Button variant="secondary" onClick={() => openVerify(r)}>
-                      Verify
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
-
       <LedgerTable
         rows={mine}
-        title="My Transactions"
-        subtitle="Everything attributed to your account, verified and pending."
+        title={`${branch.name} ledger`}
+        subtitle="Every deposit, payout and transfer at your branch."
       />
+      <div className="mt-3">
+        <Link href={`/print/branch/${branch.id}`} target="_blank">
+          <Button variant="secondary">Print / Save ledger as PDF</Button>
+        </Link>
+      </div>
 
-      {/* Verification modal — three real methods */}
+      {/* ===== Action modal ===== */}
       <Modal
-        open={target !== null}
-        onClose={() => setTarget(null)}
-        title="Authorize collection"
+        open={action !== null}
+        onClose={() => setAction(null)}
+        title={
+          action === "deposit"
+            ? "Take a deposit"
+            : action === "collect"
+              ? "Pay out cash"
+              : "Send cash to a branch"
+        }
       >
+        {action === "deposit" && (
+          <div className="space-y-3">
+            <Field label="Whose money is this?">
+              <Input
+                list="customer-names"
+                placeholder="Customer name"
+                value={depName}
+                onChange={(e) => setDepName(e.target.value)}
+                autoFocus
+              />
+            </Field>
+            <Field label="How much are they bringing in?">
+              <Input
+                type="number"
+                min={0}
+                placeholder="0"
+                value={depAmt}
+                onChange={(e) => setDepAmt(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && submitDeposit()}
+              />
+            </Field>
+            <p className="text-xs text-muted">A receipt is created you can print for the customer.</p>
+            <Button loading={busy} disabled={!depName.trim() || !(Number(depAmt) > 0)} onClick={submitDeposit} className="w-full">
+              Take {Number(depAmt) > 0 ? usd(Number(depAmt)) : "deposit"}
+            </Button>
+          </div>
+        )}
+
+        {action === "collect" && (
+          <div className="space-y-3">
+            <Field label="Whose account is the money coming from?">
+              <Input
+                list="customer-names"
+                placeholder="Customer name"
+                value={colName}
+                onChange={(e) => setColName(e.target.value)}
+                autoFocus
+              />
+            </Field>
+            {colName.trim() && (
+              <div className="text-xs text-muted">
+                {colAvailable === null
+                  ? "No account found yet for this name."
+                  : `Available to collect: ${usd(colAvailable)}`}
+              </div>
+            )}
+            <Field label="Who is collecting the cash?" hint="The person in front of you (may be someone they sent)">
+              <Input
+                placeholder="Collector name"
+                value={colCollector}
+                onChange={(e) => setColCollector(e.target.value)}
+              />
+            </Field>
+            <Field label="How much are they collecting?">
+              <Input
+                type="number"
+                min={0}
+                placeholder="0"
+                value={colAmt}
+                onChange={(e) => setColAmt(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && submitCollect()}
+              />
+            </Field>
+            <Button loading={busy} disabled={!colName.trim() || !(Number(colAmt) > 0)} onClick={submitCollect} className="w-full">
+              Record payout
+            </Button>
+          </div>
+        )}
+
+        {action === "transfer" && (
+          <div className="space-y-3">
+            <div className="border border-border bg-surface-2 p-3 text-xs text-muted">
+              This branch holds <span className="font-semibold text-fg">{usd(branch.float)}</span>.
+            </div>
+            <Field label="Send to which branch?">
+              <Select value={trfTo} onChange={(e) => setTrfTo(e.target.value)}>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="How much cash are you sending?">
+              <Input
+                type="number"
+                min={0}
+                placeholder="0"
+                value={trfAmt}
+                onChange={(e) => setTrfAmt(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && submitTransfer()}
+              />
+            </Field>
+            <Button loading={busy} disabled={!trfTo || !(Number(trfAmt) > 0)} onClick={submitTransfer} className="w-full">
+              Send cash
+            </Button>
+          </div>
+        )}
+      </Modal>
+
+      {/* customer name autocomplete */}
+      <datalist id="customer-names">
+        {customers.map((c) => (
+          <option key={c.id} value={c.name} />
+        ))}
+      </datalist>
+
+      {/* ===== Authorize collection modal ===== */}
+      <Modal open={target !== null} onClose={() => setTarget(null)} title="Confirm the collector">
         {target && (
           <div className="mb-4 flex items-center justify-between border border-border bg-surface-2 p-3">
             <div>
-              <div className="text-sm font-medium">{target.runner}</div>
-              <div className="tnum font-mono text-xs text-muted">
-                {target.id} · {target.dateLabel} {target.time}
+              <div className="text-sm font-medium">{target.collectorName ?? "Collector"}</div>
+              <div className="text-xs text-muted">
+                from {target.customerName ?? "account"} · {target.id}
               </div>
             </div>
-            <div
-              className={`tnum text-lg font-semibold ${
-                target.type === "cash-in" ? "text-success" : "text-danger"
-              }`}
-            >
-              {signedUsd(target.amount, target.type)}
-            </div>
+            <div className="tnum text-lg font-semibold text-danger">{signedUsd(target.amount, "cash-out")}</div>
           </div>
         )}
 
         <p className="mb-3 text-xs text-muted">
-          Prove the rightful individual is collecting. Choose one method.
+          Check you have seen the collector&apos;s ID, then confirm one way.
         </p>
 
-        {/* Method tabs */}
         <div className="mb-4 grid grid-cols-3 gap-px border border-border bg-border">
           {(
             [
@@ -431,7 +632,7 @@ export default function AgentConsole({
 
         {vmethod === "password" && (
           <div className="space-y-3">
-            <Field label="Account password">
+            <Field label="Your account password">
               <Input
                 type="password"
                 placeholder="Your OMNI password"
@@ -440,37 +641,25 @@ export default function AgentConsole({
                 onKeyDown={(e) => e.key === "Enter" && doPasswordVerify()}
               />
             </Field>
-            <Button
-              loading={busy}
-              disabled={password.trim().length < 4}
-              onClick={doPasswordVerify}
-              className="w-full"
-            >
-              Verify &amp; collect
+            <Button loading={busy} disabled={password.trim().length < 4} onClick={doPasswordVerify} className="w-full">
+              Confirm &amp; release cash
             </Button>
           </div>
         )}
 
         {vmethod === "passkey" && (
           <div className="space-y-3">
-            <p className="text-xs text-muted">
-              Triggers your device biometric (Windows Hello, Touch ID, or fingerprint).
-            </p>
+            <p className="text-xs text-muted">Uses your device biometric (Windows Hello, Touch ID, fingerprint).</p>
             {user.hasPasskey ? (
               <Button loading={busy} onClick={doBiometricVerify} className="w-full">
-                Verify with biometric passkey
+                Confirm with biometric
               </Button>
             ) : (
               <div className="space-y-2">
                 <div className="border border-border tint-warning px-3 py-2 text-xs">
-                  No passkey registered yet. Register one to use biometric verification.
+                  No passkey yet. Register one to use biometric.
                 </div>
-                <Button
-                  variant="secondary"
-                  loading={registering}
-                  onClick={doRegisterPasskey}
-                  className="w-full"
-                >
+                <Button variant="secondary" loading={registering} onClick={doRegisterPasskey} className="w-full">
                   Register a passkey now
                 </Button>
               </div>
@@ -480,43 +669,14 @@ export default function AgentConsole({
 
         {vmethod === "document" && (
           <div className="space-y-3">
-            <p className="text-xs text-muted">
-              Capture or upload your national ID. OpenRouter vision reads it and matches the
-              name / ID number on your account.
-            </p>
-            <Button
-              variant="secondary"
-              loading={busy}
-              onClick={() => modalFileRef.current?.click()}
-              className="w-full"
-            >
-              Capture / upload national ID
+            <p className="text-xs text-muted">Capture or upload the ID. OpenRouter vision reads and checks it.</p>
+            <Button variant="secondary" loading={busy} onClick={() => modalFileRef.current?.click()} className="w-full">
+              Capture / upload ID
             </Button>
-            <input
-              ref={modalFileRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              hidden
-              onChange={onModalId}
-            />
+            <input ref={modalFileRef} type="file" accept="image/*" capture="environment" hidden onChange={onModalId} />
             {scanResult && (
-              <div
-                className={`border px-3 py-2 text-xs ${
-                  scanResult.ok ? "border-success/40 tint-success" : "border-danger/40 tint-danger"
-                }`}
-              >
+              <div className={`border px-3 py-2 text-xs ${scanResult.ok ? "border-success/40 tint-success" : "border-danger/40 tint-danger"}`}>
                 <div className="font-medium">{scanResult.message}</div>
-                {scanResult.extracted.fullName && (
-                  <div className="mt-1 text-muted">
-                    Read: {scanResult.extracted.fullName}
-                    {scanResult.extracted.idNumber ? ` · ${scanResult.extracted.idNumber}` : ""}
-                    {" · "}
-                    {scanResult.source === "openrouter"
-                      ? `AI confidence ${(scanResult.confidence * 100).toFixed(0)}%`
-                      : "fallback"}
-                  </div>
-                )}
               </div>
             )}
           </div>

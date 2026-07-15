@@ -1,4 +1,4 @@
-import { TxStatus, TxType } from "@/lib/types";
+import { TxKind, TxStatus, TxType } from "@/lib/types";
 
 // ===== Page header: title + optional subtitle + right-aligned actions. =====
 export function PageHeader({
@@ -76,7 +76,7 @@ export function Stat({
     <div className="rounded-none border border-border bg-surface p-5 shadow-sm">
       <div className={`tnum text-3xl font-semibold tracking-tight ${color}`}>{value}</div>
       <div className="mt-1 text-sm font-medium text-muted">{label}</div>
-      {hint && <div className="mt-1 text-xs text-muted/80">{hint}</div>}
+      {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
     </div>
   );
 }
@@ -110,11 +110,11 @@ export function StatusBadge({ status }: { status: TxStatus }) {
   return <Badge tone={STATUS_TONE[status]}>{status}</Badge>;
 }
 
-export function TypeBadge({ type, kind }: { type: TxType; kind: "txn" | "handoff" }) {
-  if (kind === "handoff") return <Badge tone="muted">Hand-off</Badge>;
+export function TypeBadge({ type, kind }: { type: TxType; kind: TxKind }) {
+  if (kind === "transfer") return <Badge tone="muted">Transfer</Badge>;
   return (
-    <Badge tone={type === "cash-in" ? "success" : "danger"}>
-      {type === "cash-in" ? "Cash-in" : "Cash-out"}
+    <Badge tone={kind === "deposit" ? "success" : "danger"}>
+      {kind === "deposit" ? "Deposit" : "Collection"}
     </Badge>
   );
 }
@@ -178,14 +178,14 @@ export function Field({
       {error ? (
         <span className="mt-1 block text-xs text-danger">{error}</span>
       ) : hint ? (
-        <span className="mt-1 block text-xs text-muted/80">{hint}</span>
+        <span className="mt-1 block text-xs text-muted">{hint}</span>
       ) : null}
     </label>
   );
 }
 
 export const inputClass =
-  "w-full rounded-none border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent";
+  "w-full rounded-none border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-muted focus:border-accent";
 
 export function Input({ className = "", ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input className={`${inputClass} ${className}`} {...props} />;

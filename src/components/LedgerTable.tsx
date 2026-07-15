@@ -29,7 +29,7 @@ export default function LedgerTable({
 
   const runners = useMemo(() => {
     const s: string[] = [];
-    for (const r of rows) if (r.kind === "txn" && !s.includes(r.runner)) s.push(r.runner);
+    for (const r of rows) if (!s.includes(r.runner)) s.push(r.runner);
     return s.sort((a, b) => a.localeCompare(b));
   }, [rows]);
 
@@ -45,7 +45,12 @@ export default function LedgerTable({
       if (f.runner !== "all" && r.runner !== f.runner) return false;
       if (f.date !== "all" && r.dateLabel !== f.date) return false;
       if (f.status !== "all" && r.status !== f.status) return false;
-      if (q && !r.runner.toLowerCase().includes(q) && !r.id.toLowerCase().includes(q))
+      if (
+        q &&
+        !r.runner.toLowerCase().includes(q) &&
+        !(r.counterparty ?? "").toLowerCase().includes(q) &&
+        !r.id.toLowerCase().includes(q)
+      )
         return false;
       return true;
     });
@@ -102,7 +107,7 @@ export default function LedgerTable({
 
         <div className="flex flex-wrap items-center gap-2">
           <Input
-            placeholder="Search runner or ID…"
+            placeholder="Search branch, customer or ID…"
             value={f.search}
             onChange={(e) => setF({ ...f, search: e.target.value })}
             className="max-w-[210px]"
@@ -111,9 +116,9 @@ export default function LedgerTable({
             value={f.runner}
             onChange={(e) => setF({ ...f, runner: e.target.value })}
             className="max-w-[170px]"
-            aria-label="Filter by runner"
+            aria-label="Filter by branch"
           >
-            <option value="all">All runners</option>
+            <option value="all">All branches</option>
             {runners.map((r) => (
               <option key={r} value={r}>
                 {r}
@@ -158,7 +163,8 @@ export default function LedgerTable({
           <thead>
             <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted">
               <th className="px-4 py-2.5 font-semibold">Date</th>
-              <th className="px-4 py-2.5 font-semibold">Runner / Node</th>
+              <th className="px-4 py-2.5 font-semibold">Branch</th>
+              <th className="px-4 py-2.5 font-semibold">Customer</th>
               <th className="px-4 py-2.5 font-semibold">Type</th>
               <th className="px-4 py-2.5 text-right font-semibold">Amount</th>
               <th className="px-4 py-2.5 text-right font-semibold">Running Float</th>
@@ -169,15 +175,15 @@ export default function LedgerTable({
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-sm text-muted">
+                <td colSpan={8} className="px-4 py-10 text-center text-sm text-muted">
                   No entries match the current filters.
                 </td>
               </tr>
             ) : (
               filtered.map((r) => {
-                const isHandoff = r.kind === "handoff";
-                const isIn = r.type === "cash-in";
-                const rowClass = isHandoff
+                const isTransfer = r.kind === "transfer";
+                const isIn = r.kind === "deposit";
+                const rowClass = isTransfer
                   ? "row-handoff"
                   : r.status === "Flagged"
                     ? "row-flagged"
@@ -194,7 +200,7 @@ export default function LedgerTable({
                       <div className="tnum text-xs text-muted">{r.time}</div>
                     </td>
                     <td className="px-4 py-2.5">
-                      {isHandoff ? (
+                      {isTransfer ? (
                         <span className="text-xs font-semibold uppercase tracking-wide text-muted">
                           {r.runner}
                         </span>
@@ -206,10 +212,19 @@ export default function LedgerTable({
                       )}
                     </td>
                     <td className="px-4 py-2.5">
+                      {isTransfer ? (
+                        <span className="text-muted">—</span>
+                      ) : r.counterparty ? (
+                        <span className="text-fg">{r.counterparty}</span>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5">
                       <TypeBadge type={r.type} kind={r.kind} />
                     </td>
                     <td className="tnum whitespace-nowrap px-4 py-2.5 text-right font-semibold">
-                      {isHandoff ? (
+                      {isTransfer ? (
                         <span className="text-muted">{usd(r.amount)}</span>
                       ) : (
                         <span className={isIn ? "text-success" : "text-danger"}>
@@ -230,8 +245,8 @@ export default function LedgerTable({
                     <td className="px-4 py-2.5">
                       {r.flagReason ? (
                         <span className="text-xs font-medium text-danger">⚠ {r.flagReason}</span>
-                      ) : isHandoff ? (
-                        <span className="text-xs text-muted">Float reset → $0</span>
+                      ) : isTransfer ? (
+                        <span className="text-xs text-muted">Cash moved between branches</span>
                       ) : (
                         <span className="text-xs text-muted">Nominal</span>
                       )}

@@ -7,7 +7,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import { getUserById } from "./store";
-import { Role, User } from "./types";
+import { ROLE_HOME, Role, User } from "./types";
 
 const COOKIE_NAME = "omni_session";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -80,7 +80,5 @@ export async function requireRole(roles: Role[]): Promise<User> {
 }
 
 export function roleHome(role: Role): string {
-  if (role === "USER") return "/agent";
-  if (role === "MANAGER") return "/admin";
-  return "/executive";
+  return ROLE_HOME[role];
 }

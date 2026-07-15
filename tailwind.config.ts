@@ -6,20 +6,8 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Warm near-black brand ink for primary buttons / logomark.
-        brand: {
-          DEFAULT: "#1f1d1a",
-          dark: "#000000",
-          light: "#78736b",
-        },
-        // Neutral graphite dark-surface scale (accent carries the warmth).
-        ink: {
-          950: "#0c0d11",
-          900: "#131519",
-          800: "#1c1f25",
-          700: "#282c34",
-        },
         // Semantic tokens driven by CSS variables (see globals.css).
+        // Strict neutral palette: the only hues are the three status colors.
         bg: "var(--bg)",
         surface: "var(--surface)",
         "surface-2": "var(--surface-2)",

@@ -3,7 +3,6 @@
 // ============================================================
 
 import { ProcessedTransaction } from "./types";
-import { HANDOFF_LABEL } from "./constants";
 
 export function csvCell(value: unknown): string {
   const str =
@@ -22,33 +21,37 @@ const LEDGER_HEADERS = [
   "Entry ID",
   "Date",
   "Time",
-  "Runner / Node",
-  "Owner Account",
+  "Branch",
   "Type",
+  "Customer",
+  "Collected By",
   "Amount",
-  "Running Float",
+  "Fee",
+  "Branch Float After",
+  "Customer Balance After",
   "Status",
   "Source",
   "Verified By",
-  "AI Flag Reason",
+  "Flag Reason",
 ];
 
 function ledgerRow(r: ProcessedTransaction): (string | number)[] {
   const typeLabel =
-    r.kind === "handoff"
-      ? "HAND-OFF"
-      : r.type === "cash-in"
-        ? "CASH-IN"
-        : "CASH-OUT";
+    r.kind === "deposit" ? "DEPOSIT" : r.kind === "collection" ? "COLLECTION" : "TRANSFER";
+  const branchCol =
+    r.kind === "transfer" && r.toBranchName ? `${r.branchName} → ${r.toBranchName}` : r.branchName;
   return [
     r.id,
     r.dateLabel,
     r.time,
-    r.kind === "handoff" ? HANDOFF_LABEL : r.runner,
-    r.ownerId ?? "—",
+    branchCol,
     typeLabel,
+    r.customerName ?? "—",
+    r.collectorName ?? "—",
     r.amount,
-    r.runningBalance,
+    r.fee || "—",
+    r.branchFloatAfter,
+    r.customerBalanceAfter ?? "—",
     r.status,
     r.source.toUpperCase(),
     r.verifyMethod ?? "",

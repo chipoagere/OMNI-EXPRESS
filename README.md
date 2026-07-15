@@ -1,74 +1,79 @@
 # OMNI EXPRESS
 
-WhatsApp-native cash-in / cash-out liquidity network with per-transaction
-verification (password, real biometric passkey, AI ID scan) and AI oversight.
-Next.js 15 + Tailwind, matching the Quorin house style.
+A WhatsApp-native cash-in / cash-out ledger for a multi-branch money business.
+An agent texts one line — `Pomona - John Doe deposited 8000` — and it lands on
+that branch's dashboard as a pending transaction; a human confirms it (password,
+real biometric passkey, or AI ID scan) before it counts. Managers see every
+branch, customer and dollar in one reconciled view.
 
-📖 **[Read the illustrated User Manual →](docs/)** — a full walkthrough of every screen
-for field agents, managers, and executives.
+Next.js 15 + Tailwind + Base UI. Strict neutral theme, light and dark.
+
+📖 **[User Manual →](docs/)** — written for non-technical staff.
+🚀 **[Deployment runbook →](DEPLOY.md)** — go-live checklist and security switches.
 
 ## Run it
 
 ```bash
-npm install       # first time only
+npm install
 npm run dev
 ```
 
-Open http://localhost:3000 → the login screen.
+Open http://localhost:3000.
 
-### Demo accounts (password `omni1234`)
+- **Production (default):** the app boots **empty**. The first account to
+  register becomes the **Owner**, who adds branches + agent WhatsApp numbers
+  (Branches page), sets the rules (Settings), and can bulk-import history
+  (Import records).
+- **Demo:** set `SEED_DEMO="true"` in `.env.local` to boot the sample bank
+  (3 branches, sample customers; demo password `omni1234`). *Settings → Start
+  fresh* wipes it again.
 
-| Role | Email | Dashboard |
-|------|-------|-----------|
-| Field Agent (user end) | `agent@omni.express` | `/agent` |
-| Super Admin (manager) | `manager@omni.express` | `/admin` |
-| Super Super Admin (executive) | `exec@omni.express` | `/executive` |
+## The pages
 
-New field agents can self-register at `/register` (links their WhatsApp number,
-national ID, email). Accounts, passkeys and transactions persist to
-`omni-data.json` (delete that file to reset to the fresh seed).
+| Page | Who | What |
+|---|---|---|
+| My Branch | Clerk | Their branch's cash + the queue of transactions to confirm |
+| Overview | Manager/Owner | Cash across branches, owed to customers, what needs attention |
+| Reports | Owner | Volume, mix, flag rate over the whole history |
+| Transactions | Manager/Owner | Full ledger, filters, CSV/Excel export, manual message entry |
+| Customers | Manager/Owner | Every customer balance |
+| Flagged | Manager/Owner | Entries the rules stopped, with reasons |
+| Branches | Manager/Owner | Add branches; register each branch's agent WhatsApp numbers |
+| Import records | Manager/Owner | Paste/upload old records; preview; import |
+| Settings | Manager/Owner | Business name, OMNI number, fee, caps, flag threshold; Start fresh |
 
-## What is real vs simulated
+## What is real
 
 | Capability | Status |
-|------------|--------|
-| **Biometric passkeys** | **Real WebAuthn.** Register a passkey on the Agent Console, then verify a collection with Windows Hello / Touch ID / fingerprint. Works on `localhost`. |
-| **AI national-ID scan** | **Real OpenRouter vision.** Capture/upload an ID; the model reads it and matches your account's name / ID number. Falls back to manual approval with no key. |
-| **AI analytics** | **Real OpenRouter.** Manager real-time briefing + executive report. Falls back to a deterministic engine with no key. |
-| **WhatsApp** | Real Meta Cloud API webhook is wired (verify handshake + `X-Hub-Signature-256` + inbound parsing + outbound replies). The in-app **simulator** is primary and needs no setup. |
-| **Fraud engine** | Deterministic: WhatsApp amount > $5,000 → High Volume Anomaly; running float < $0 → Negative Float Risk. |
+|---|---|
+| **Biometric passkeys** | Real WebAuthn (Windows Hello / Touch ID) for verifying collections |
+| **AI message reading** | Real OpenRouter, with a deterministic fallback that keeps texting working when the model is down |
+| **AI ID scan** | Real OpenRouter vision; falls back to manual approval |
+| **WhatsApp** | Two channels: the QR **bridge** (`whatsapp-bridge.mjs`, links your real number, no Meta account) and the official **Meta Cloud API webhook** (`/api/webhook/whatsapp`) |
+| **Fraud rules** | Deterministic: large amounts, negative branch float, overdrawn customers, over-cap branches |
 
-## Turn on OpenRouter (AI analytics + AI ID scan)
+## WhatsApp in one minute
 
-1. Get a free key: https://openrouter.ai/keys
-2. Paste it into `.env.local` → `LLM_API_KEY="sk-or-..."`
-3. Restart `npm run dev`.
+```bash
+# terminal 1 — the app
+npm run dev
+# terminal 2 — the bridge (links your real number by QR, like WhatsApp Web)
+node whatsapp-bridge.mjs
+```
 
-Defaults: `meta-llama/llama-3.3-70b-instruct:free` (text) and
-`meta-llama/llama-3.2-90b-vision-instruct:free` (ID scan). Change `LLM_MODEL` /
-`LLM_VISION_MODEL` for a stronger paid model.
+Scan the QR with the OMNI number's phone (WhatsApp → Linked Devices), then text
+the number: `Harare received 1000 from Tendai Moyo`. It records, replies, and
+shows up on the Harare dashboard within seconds.
 
-## Turn on real WhatsApp (optional — simulator works without this)
+**Production security:** set `WHATSAPP_ENFORCE_ALLOWLIST="true"` so only agent
+numbers registered on the Branches page can create transactions.
 
-1. Expose the app on a public HTTPS URL:
-   `cloudflared tunnel --url http://localhost:3000` (or `ngrok http 3000`).
-2. In Meta → WhatsApp → Configuration, set the callback URL to
-   `https://<your-tunnel>/api/webhook/whatsapp` and the verify token to match
-   `WHATSAPP_VERIFY_TOKEN` in `.env.local`.
-3. Fill `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`.
-4. Inbound field-group messages like `/tx buy 8000 Jethro` are matched to the
-   account whose WhatsApp number sent them and appear as pending collections.
+## AI (optional but recommended)
 
-Behind a tunnel, also set `WEBAUTHN_RP_ID` / `WEBAUTHN_ORIGIN` to the tunnel host
-so passkeys bind to the right origin.
+```
+LLM_API_KEY="sk-or-..."   # https://openrouter.ai/keys → .env.local
+```
 
-## Demo path for the mock test
-
-1. **Agent** (`agent@omni.express`): register a passkey under *Account Security*,
-   scan your national ID, then send `/tx buy 8000 Jethro` in the simulator and
-   verify the pending collection with the biometric passkey.
-2. **Manager** (`manager@omni.express`): watch the ledger, filter, see the
-   $8,000 flagged as *High Volume Anomaly*, regenerate the AI analysis, export
-   CSV / Excel.
-3. **Executive** (`exec@omni.express`): daily throughput, transaction mix, and the
-   AI performance report.
+Free-tier models rate-limit; the app degrades gracefully to its deterministic
+reader and analytics. Paid models remove the hiccups. All model choices are env
+vars (`LLM_MODEL`, `LLM_VISION_MODEL`).

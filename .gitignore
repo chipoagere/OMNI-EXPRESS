@@ -24,6 +24,10 @@ omni-data.json
 # stray secret notes (key already lives in .env.local)
 API KEY.txt
 
+# WhatsApp bridge session (grants full access to the linked account — never commit)
+.wwebjs_auth/
+.wwebjs_cache/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

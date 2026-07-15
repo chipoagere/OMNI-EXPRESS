@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getTransactions } from "@/lib/store";
-import { processLedger } from "@/lib/engine";
+import { getLedger } from "@/lib/store";
 import { generateBriefing } from "@/lib/ai";
 
 export async function POST(req: Request) {
@@ -16,7 +15,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const { rows, metrics } = processLedger(getTransactions());
+  const { rows, metrics } = getLedger();
   const result = await generateBriefing(k, metrics, rows);
   return NextResponse.json(result);
 }

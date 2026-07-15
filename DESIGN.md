@@ -1,33 +1,35 @@
 # Design
 
-Visual system for OMNI EXPRESS. Adopted from the Quorin house style (shared token
-architecture) so the two products read as one family: warm cream neutrals, a single
-amber accent reserved for state, sharp corners, OKLCH throughout.
+Visual system for OMNI EXPRESS: strict neutral grays (chroma 0), sharp corners,
+OKLCH throughout. The interface is monochrome; the only hues on screen are the
+three status colors, reserved for transaction state. Interactive primitives are
+built on Base UI (`@base-ui/react`) for accessibility.
 
 ## Theme
 
 Light by default (a back-office runs under office light and needs calm, legible
 density); dark mode is a first-class toggle for low-light shifts. Color strategy is
-**Restrained**: tinted warm neutrals carry the surface, amber is the only accent and
-appears solely on state (current selection, focus, primary action, live indicator).
-Status hues (success / warning / danger) are reserved for transaction state.
+**Restrained, neutral-only**: true grays carry every surface; the "accent" is ink
+(near-black in light, near-white in dark), used for primary actions, current
+selection and focus. Status hues (success / warning / danger) are reserved for
+transaction state and are deliberately desaturated.
 
 ## Color (OKLCH)
 
 Light:
-- `--bg` `oklch(0.986 0.013 95)` — warm cream page
-- `--surface` `oklch(0.999 0.005 95)` — warm white cards
-- `--surface-2` `oklch(0.968 0.013 92)` — deeper cream (sidebar, headers, panels)
-- `--fg` `oklch(0.23 0.006 75)` — warm near-black ink
-- `--muted` `oklch(0.47 0.012 75)` — secondary text
-- `--border` `oklch(0.9 0.012 92)`
-- `--accent` `oklch(0.78 0.15 70)` — amber; `--accent-fg` near-black
-- `--success` `oklch(0.6 0.13 152)` · `--warning` `oklch(0.72 0.14 75)` · `--danger` `oklch(0.58 0.2 25)`
+- `--bg` `oklch(0.975 0 0)` — neutral off-white page
+- `--surface` `oklch(1 0 0)` — white cards
+- `--surface-2` `oklch(0.955 0 0)` — gray (sidebar, headers, panels)
+- `--fg` `oklch(0.205 0 0)` — near-black ink
+- `--muted` `oklch(0.44 0 0)` — secondary text (≥4.5:1 on bg and surface)
+- `--border` `oklch(0.898 0 0)`
+- `--accent` `oklch(0.205 0 0)` — ink; `--accent-fg` white
+- `--success` `oklch(0.55 0.1 155)` · `--warning` `oklch(0.6 0.11 80)` · `--danger` `oklch(0.54 0.16 25)`
 
 Dark:
-- `--bg` `oklch(0.2 0.006 75)` warm charcoal · `--surface` `0.235` · `--surface-2` `0.27`
-- `--fg` `oklch(0.95 0.01 90)` · `--muted` `oklch(0.72 0.012 85)` · `--border` `oklch(0.32 0.009 75)`
-- `--accent` `oklch(0.8 0.15 70)` amber · status hues brightened one step.
+- `--bg` `oklch(0.185 0 0)` charcoal · `--surface` `0.225` · `--surface-2` `0.26`
+- `--fg` `oklch(0.93 0 0)` · `--muted` `oklch(0.715 0 0)` · `--border` `oklch(0.33 0 0)`
+- `--accent` `oklch(0.93 0 0)` near-white (primary actions invert) · status hues brightened one step.
 
 Semantic mapping: cash-in reads success-green, cash-out reads danger-red, hand-offs
 read muted, Flagged reads danger, Pending reads warning/amber, Verified reads success.
