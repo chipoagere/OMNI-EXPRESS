@@ -174,11 +174,11 @@ export default function ImportPanel({
                     </td>
                     <td className="px-2 py-1.5">
                       {r.ok ? (
-                        <Badge tone={r.kind === "deposit" ? "success" : "danger"}>
-                          {r.kind === "deposit" ? "Deposit" : "Collection"}
+                        <Badge tone={r.kind === "deposit" ? "muted" : "outline"}>
+                          {r.kind === "deposit" ? "+ Deposit" : "− Collection"}
                         </Badge>
                       ) : (
-                        <span className="text-xs text-danger">{r.error}</span>
+                        <span className="text-xs text-accent">{r.error}</span>
                       )}
                     </td>
                     <td className="px-2 py-1.5">{r.branchName ?? "—"}</td>

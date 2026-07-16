@@ -20,13 +20,11 @@ npm run dev
 
 Open http://localhost:3000.
 
-- **Production (default):** the app boots **empty**. The first account to
-  register becomes the **Owner**, who adds branches + agent WhatsApp numbers
-  (Branches page), sets the rules (Settings), and can bulk-import history
-  (Import records).
-- **Demo:** set `SEED_DEMO="true"` in `.env.local` to boot the sample bank
-  (3 branches, sample customers; demo password `omni1234`). *Settings → Start
-  fresh* wipes it again.
+The app always boots **empty** — there is no demo data. The first visit opens
+the **setup wizard** (`/setup`): create the executive (Owner) account, name the
+business, add each branch with its **branch phone number(s)**, and drag-and-drop
+your current records (CSV or plain text) to bring balances up to date. *Settings
+→ Start fresh* re-runs the wizard later.
 
 ## The pages
 

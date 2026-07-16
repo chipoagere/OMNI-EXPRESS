@@ -47,7 +47,7 @@ export default function AiBriefing({
     <Card
       title={title}
       action={
-        <Badge tone={source === "openrouter" ? "success" : "muted"}>
+        <Badge tone={source === "openrouter" ? "accent" : "muted"}>
           {source === "openrouter" ? `OpenRouter · ${model}` : "Deterministic"}
         </Badge>
       }

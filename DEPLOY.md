@@ -36,7 +36,7 @@ Copy `.env.example` to `.env.local` and set, at minimum:
 | Var | Production value |
 | --- | --- |
 | `AUTH_SECRET` | A long random string — `openssl rand -base64 48`. **Must** be changed from the default or sessions are forgeable. |
-| `SEED_DEMO` | Leave **unset** — the app boots empty and the first registered account becomes the Owner. (`"true"` loads the demo bank; dev only.) |
+| `BRIDGE_SECRET` | A long random string — lets the WhatsApp bridge read the registered branch phones from the app (cloud deployments; see `docs/GOOGLE-CLOUD.md`). |
 | `LLM_API_KEY` | Your OpenRouter key. Consider paid models — the free tier rate-limits (the app still works without AI via the offline parser). |
 | `WEBAUTHN_RP_ID` / `WEBAUTHN_ORIGIN` | Your real domain (e.g. `omni.example.com` / `https://omni.example.com`). |
 | `WHATSAPP_ENFORCE_ALLOWLIST` | `true` — only known numbers can move money. Agent numbers are managed per-branch in the app (**Branches** page); `WHATSAPP_ALLOWED_SENDERS` is an optional extra env list. |
@@ -74,8 +74,8 @@ proxy to port 3000).
 - [x] **Sender allow-list** — set `WHATSAPP_ENFORCE_ALLOWLIST=true`; allowed
       numbers are the agent numbers registered per branch in the app, plus any
       in `WHATSAPP_ALLOWED_SENDERS`. Unknown senders are rejected.
-- [x] **No demo data in production** — leave `SEED_DEMO` unset; demo login
-      shortcuts only render when demo data is actually loaded.
+- [x] **No demo data, ever** — the app boots empty and the setup wizard
+      creates the real accounts, branches and records.
 - [x] **Crash-safe writes** — the ledger is saved atomically (temp file +
       rename), so a power cut can't corrupt it.
 - [x] Strong `AUTH_SECRET`; HTTPS everywhere.

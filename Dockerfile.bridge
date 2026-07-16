@@ -1,0 +1,17 @@
+# OMNI EXPRESS — WhatsApp bridge (whatsapp-web.js + headless Chromium).
+# Links the OMNI number by QR once (session persists on a mounted volume) and
+# forwards every branch-phone text into the app's webhook.
+FROM node:20-slim
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+     chromium fonts-liberation ca-certificates \
+     libnss3 libatk-bridge2.0-0 libgtk-3-0 libgbm1 libasound2 libxss1 \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY whatsapp-bridge.mjs ./
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+ENV WWEBJS_DATA_PATH=/session
+RUN mkdir -p /session
+CMD ["node", "whatsapp-bridge.mjs"]

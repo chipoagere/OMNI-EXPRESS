@@ -6,20 +6,7 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { Button, Field, Input } from "@/components/ui";
 
-const DEMO_ACCOUNTS = [
-  { role: "Branch Clerk", tag: "runs a branch", email: "agent@omni.express" },
-  { role: "Manager", tag: "runs operations", email: "manager@omni.express" },
-  { role: "Owner", tag: "reads reports", email: "exec@omni.express" },
-];
-const DEMO_PASSWORD = "omni1234";
-
-export default function LoginClient({
-  showDemo,
-  businessName,
-}: {
-  showDemo: boolean;
-  businessName: string;
-}) {
+export default function LoginClient({ businessName }: { businessName: string }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,12 +31,6 @@ export default function LoginClient({
       setError(data.error ?? "Login failed");
       setLoading(false);
     }
-  }
-
-  function fill(accountEmail: string) {
-    setEmail(accountEmail);
-    setPassword(DEMO_PASSWORD);
-    setError(null);
   }
 
   return (
@@ -121,7 +102,7 @@ export default function LoginClient({
                 onChange={(e) => setPassword(e.target.value)}
               />
             </Field>
-            {error && <p className="text-sm text-danger">{error}</p>}
+            {error && <p className="text-sm text-accent">{error}</p>}
             <Button type="submit" loading={loading} className="w-full">
               {loading ? "Signing in…" : "Sign in"}
             </Button>
@@ -147,30 +128,6 @@ export default function LoginClient({
             </Link>
           </p>
 
-          {showDemo && (
-            <div className="mt-6 border border-border bg-surface-2 p-4">
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
-                Demo accounts · password{" "}
-                <span className="tnum font-mono text-fg">{DEMO_PASSWORD}</span>
-              </div>
-              <div className="space-y-1">
-                {DEMO_ACCOUNTS.map((a) => (
-                  <button
-                    key={a.email}
-                    type="button"
-                    onClick={() => fill(a.email)}
-                    className="flex w-full items-center justify-between rounded-none border border-transparent px-2 py-1.5 text-left text-sm transition-colors hover:border-border hover:bg-surface"
-                  >
-                    <span>
-                      <span className="font-medium text-fg">{a.role}</span>{" "}
-                      <span className="text-xs text-muted">({a.tag})</span>
-                    </span>
-                    <span className="font-mono text-xs text-muted">{a.email}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </section>
     </main>

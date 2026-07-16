@@ -16,7 +16,7 @@ export default async function OverviewPage() {
   return (
     <>
       <PageHeader title="Overview" subtitle="How the business stands right now.">
-        <Badge tone={metrics.balanced ? "success" : "danger-solid"}>
+        <Badge tone={metrics.balanced ? "muted" : "ink"}>
           {metrics.balanced ? "Books balanced" : "Check the books"}
         </Badge>
       </PageHeader>
@@ -25,7 +25,7 @@ export default async function OverviewPage() {
         <Stat
           label="Cash in all branches"
           value={usd(metrics.totalFloat)}
-          tone={metrics.negativeBranches ? "danger" : "fg"}
+          tone={metrics.negativeBranches ? "accent" : "fg"}
           hint={`${metrics.branchCount} branch${metrics.branchCount === 1 ? "" : "es"}`}
         />
         <Stat
@@ -36,18 +36,19 @@ export default async function OverviewPage() {
         <Stat
           label="Deposits taken"
           value={usd(metrics.totalCashIn)}
-          tone="success"
           hint={`${metrics.depositCount} in · ${metrics.collectionCount} collected`}
         />
         <Stat
           label="Needs attention"
           value={metrics.flaggedCount + metrics.pendingCount}
-          tone={metrics.flaggedCount ? "warning" : "fg"}
+          tone={metrics.flaggedCount ? "accent" : "fg"}
           hint={`${metrics.flaggedCount} flagged · ${metrics.pendingCount} to confirm`}
         />
       </div>
 
-      <h2 className="mb-3 text-sm font-semibold tracking-tight text-fg">Branches</h2>
+      <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+        Branches
+      </h2>
       <div className="mb-6">
         <BranchCards branches={branches} />
       </div>

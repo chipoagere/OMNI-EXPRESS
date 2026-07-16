@@ -1,39 +1,42 @@
 # Design
 
-Visual system for OMNI EXPRESS: strict neutral grays (chroma 0), sharp corners,
-OKLCH throughout. The interface is monochrome; the only hues on screen are the
-three status colors, reserved for transaction state. Interactive primitives are
-built on Base UI (`@base-ui/react`) for accessibility.
+Visual system for OMNI EXPRESS: warm gallery neutrals (ecru, bone, warm
+charcoal) with **one accent** — a muted tobacco umber — and nothing else.
+Maison-Margiela-quiet: sharp corners, hairline borders, uppercase micro-labels,
+generous whitespace, OKLCH throughout. There are **no status hues**
+(no green/amber/red anywhere): state is carried by typography and containment.
+Interactive primitives are built on Base UI (`@base-ui/react`) for accessibility.
 
 ## Theme
 
 Light by default (a back-office runs under office light and needs calm, legible
-density); dark mode is a first-class toggle for low-light shifts. Color strategy is
-**Restrained, neutral-only**: true grays carry every surface; the "accent" is ink
-(near-black in light, near-white in dark), used for primary actions, current
-selection and focus. Status hues (success / warning / danger) are reserved for
-transaction state and are deliberately desaturated.
+density); dark mode is a first-class toggle for low-light shifts. Color strategy:
+warm neutrals carry every surface; **primary actions are ink** (black chip on
+bone); the **accent (tobacco umber)** is reserved for emphasis — money leaving
+(collections/pay-outs), flags, focus, the active nav item, errors. One accent,
+used sparingly, so it still means something.
 
 ## Color (OKLCH)
 
 Light:
-- `--bg` `oklch(0.975 0 0)` — neutral off-white page
-- `--surface` `oklch(1 0 0)` — white cards
-- `--surface-2` `oklch(0.955 0 0)` — gray (sidebar, headers, panels)
-- `--fg` `oklch(0.205 0 0)` — near-black ink
-- `--muted` `oklch(0.44 0 0)` — secondary text (≥4.5:1 on bg and surface)
-- `--border` `oklch(0.898 0 0)`
-- `--accent` `oklch(0.205 0 0)` — ink; `--accent-fg` white
-- `--success` `oklch(0.55 0.1 155)` · `--warning` `oklch(0.6 0.11 80)` · `--danger` `oklch(0.54 0.16 25)`
+- `--bg` `oklch(0.972 0.005 85)` — ecru, warm gallery white
+- `--surface` `oklch(0.988 0.003 85)` — bone-white cards
+- `--surface-2` `oklch(0.951 0.006 85)` — warm panels (sidebar, headers)
+- `--fg` `oklch(0.215 0.008 75)` — warm near-black ink
+- `--muted` `oklch(0.46 0.01 75)` — secondary text (≥4.5:1 on bg and surface)
+- `--border` `oklch(0.895 0.008 80)`
+- `--accent` `oklch(0.45 0.062 60)` — tobacco umber; `--accent-fg` bone
 
 Dark:
-- `--bg` `oklch(0.185 0 0)` charcoal · `--surface` `0.225` · `--surface-2` `0.26`
-- `--fg` `oklch(0.93 0 0)` · `--muted` `oklch(0.715 0 0)` · `--border` `oklch(0.33 0 0)`
-- `--accent` `oklch(0.93 0 0)` near-white (primary actions invert) · status hues brightened one step.
+- `--bg` `oklch(0.192 0.006 75)` warm charcoal · `--surface` `0.228` · `--surface-2` `0.263`
+- `--fg` `oklch(0.928 0.005 85)` · `--muted` `oklch(0.705 0.008 80)` · `--border` `oklch(0.332 0.007 75)`
+- `--accent` `oklch(0.775 0.055 70)` — lifted umber for dark surfaces.
 
-Semantic mapping: cash-in reads success-green, cash-out reads danger-red, hand-offs
-read muted, Flagged reads danger, Pending reads warning/amber, Verified reads success.
-Backgrounds use `/10–/15` alpha tints of the hue; text uses the solid hue.
+Semantic mapping (monochrome): deposits/cash-in read ink, collections/cash-out
+read accent, transfers read muted. **Verified** = quiet muted chip; **Pending** =
+outlined chip (unresolved); **Flagged** = solid-ink chip — the loudest mark in
+the system. Row washes: flagged rows get a 7% accent wash, pending rows a 3% ink
+wash. Charts use ink vs accent for in vs out.
 
 ## Typography
 
@@ -46,12 +49,15 @@ Backgrounds use `/10–/15` alpha tints of the hue; text uses the solid hue.
 
 ## Components
 
-Sharp corners everywhere (`rounded-none`; `border-radius: 0`). One button shape with a
-full state vocabulary (default/hover/focus/active/disabled/loading) and variants
-primary / secondary / ghost / danger. Cards are `border border-border bg-surface
-shadow-sm`, no nesting. Inputs share one focus treatment (`focus:border-accent` + the
-global 2px amber focus ring). Badges are flat tint + solid-hue text, uppercase ≤ 2 words.
-Tables are dense, tabular, sticky-header, zebra-free; row tint encodes state.
+Sharp corners everywhere (`rounded-none`; `border-radius: 0`). One button shape —
+uppercase micro-type with wide tracking — with a full state vocabulary
+(default/hover/focus/active/disabled/loading) and variants primary (ink) /
+secondary / ghost / danger (accent, for destructive moments). Cards are `border
+border-border bg-surface shadow-sm`, no nesting; card titles are quiet uppercase
+micro-labels. Inputs share one focus treatment (`focus:border-accent` + the
+global 2px accent focus ring). Badge tones: muted / outline / ink / accent,
+uppercase ≤ 2 words. Tables are dense, tabular, sticky-header, zebra-free; row
+wash encodes state.
 
 ## Layout
 

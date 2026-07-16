@@ -6,13 +6,7 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { Button, Field, Input } from "@/components/ui";
 
-export default function RegisterClient({
-  firstRun,
-  businessName,
-}: {
-  firstRun: boolean;
-  businessName: string;
-}) {
+export default function RegisterClient({ businessName }: { businessName: string }) {
   const router = useRouter();
   const [form, setForm] = useState({
     name: "",
@@ -54,26 +48,12 @@ export default function RegisterClient({
           <Logo className="h-8 w-8 text-fg" />
           <span className="text-lg font-bold uppercase tracking-[0.16em]">{businessName}</span>
         </div>
-        {firstRun ? (
-          <>
-            <h1 className="mt-5 text-2xl font-semibold tracking-tight">
-              Create the owner account
-            </h1>
-            <p className="mt-1 text-sm text-muted">
-              This is a fresh install. The first account becomes the Owner, who can add
-              branches, register agent numbers and invite the rest of the team.
-            </p>
-          </>
-        ) : (
-          <>
-            <h1 className="mt-5 text-2xl font-semibold tracking-tight">Create your account</h1>
-            <p className="mt-1 text-sm text-muted">
-              Connect your WhatsApp number so your texts become transactions on your
-              account. Your national ID and email secure the money against theft and
-              fraud.
-            </p>
-          </>
-        )}
+        <h1 className="mt-5 text-2xl font-semibold tracking-tight">Create your account</h1>
+        <p className="mt-1 text-sm text-muted">
+          Connect your WhatsApp number so your texts become transactions on your
+          account. Your national ID and email secure the money against theft and
+          fraud.
+        </p>
 
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           <Field label="Full name">
@@ -115,7 +95,7 @@ export default function RegisterClient({
               />
             </Field>
           </div>
-          {error && <p className="text-sm text-danger">{error}</p>}
+          {error && <p className="text-sm text-accent">{error}</p>}
           <p className="text-xs text-muted">
             By creating an account you agree to the{" "}
             <Link href="/terms" className="underline underline-offset-4 hover:text-fg">
@@ -128,22 +108,16 @@ export default function RegisterClient({
             .
           </p>
           <Button type="submit" loading={loading} className="w-full">
-            {loading
-              ? "Creating account…"
-              : firstRun
-                ? "Create the owner account"
-                : "Create account"}
+            {loading ? "Creating account…" : "Create account"}
           </Button>
         </form>
 
-        {!firstRun && (
-          <p className="mt-4 text-center text-sm text-muted">
-            Already have an account?{" "}
-            <Link href="/login" className="font-semibold text-fg underline-offset-4 hover:underline">
-              Sign in
-            </Link>
-          </p>
-        )}
+        <p className="mt-4 text-center text-sm text-muted">
+          Already have an account?{" "}
+          <Link href="/login" className="font-semibold text-fg underline-offset-4 hover:underline">
+            Sign in
+          </Link>
+        </p>
       </div>
     </main>
   );

@@ -227,14 +227,14 @@ export default function LedgerTable({
                       {isTransfer ? (
                         <span className="text-muted">{usd(r.amount)}</span>
                       ) : (
-                        <span className={isIn ? "text-success" : "text-danger"}>
+                        <span className={isIn ? "text-fg" : "text-accent"}>
                           {signedUsd(r.amount, r.type)}
                         </span>
                       )}
                     </td>
                     <td
                       className={`tnum whitespace-nowrap px-4 py-2.5 text-right ${
-                        r.runningBalance < 0 ? "font-semibold text-danger" : "text-fg"
+                        r.runningBalance < 0 ? "font-semibold text-accent" : "text-fg"
                       }`}
                     >
                       {usd(r.runningBalance)}
@@ -244,7 +244,7 @@ export default function LedgerTable({
                     </td>
                     <td className="px-4 py-2.5">
                       {r.flagReason ? (
-                        <span className="text-xs font-medium text-danger">⚠ {r.flagReason}</span>
+                        <span className="text-xs font-medium text-accent">⚠ {r.flagReason}</span>
                       ) : isTransfer ? (
                         <span className="text-xs text-muted">Cash moved between branches</span>
                       ) : (

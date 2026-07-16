@@ -22,19 +22,48 @@ import qrcode from "qrcode-terminal";
 const OMNI_URL = (process.env.OMNI_URL || "http://localhost:3000").replace(/\/$/, "");
 const WEBHOOK = `${OMNI_URL}/api/webhook/whatsapp`;
 
-// Registered branch numbers. When set, the bridge also accepts texts sent TO
-// this number by those senders (production: each branch agent texts in). When
-// empty, it stays in single-phone demo mode (only your own "Message Yourself").
-const ALLOWED = (process.env.WHATSAPP_ALLOWED_SENDERS || "")
+// Registered BRANCH phone numbers. Every number here belongs to a branch, not a
+// person: texts from it are accepted and recorded to that branch. Two sources,
+// merged: the WHATSAPP_ALLOWED_SENDERS env (static) and — when BRIDGE_SECRET is
+// set — the app's own Branches screen via /api/bridge/allowed (live, re-synced
+// every minute, so adding a branch phone in the app needs no restart here).
+const ENV_ALLOWED = (process.env.WHATSAPP_ALLOWED_SENDERS || "")
   .split(",")
   .map((n) => n.replace(/\D/g, ""))
   .filter(Boolean);
+let appAllowed = [];
+
+async function syncAllowed() {
+  if (!process.env.BRIDGE_SECRET) return;
+  try {
+    const res = await fetch(`${OMNI_URL}/api/bridge/allowed`, {
+      headers: { "x-bridge-secret": process.env.BRIDGE_SECRET },
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    appAllowed = (data.numbers || []).map((n) => String(n).replace(/\D/g, "")).filter(Boolean);
+  } catch {
+    /* app not up yet — keep the last list */
+  }
+}
+setInterval(syncAllowed, 60_000);
+
+const allAllowed = () => [...ENV_ALLOWED, ...appAllowed];
 const isAllowed = (digits) =>
-  ALLOWED.some((a) => a === digits || a.endsWith(digits) || digits.endsWith(a));
+  allAllowed().some((a) => a === digits || a.endsWith(digits) || digits.endsWith(a));
 
 const client = new Client({
-  authStrategy: new LocalAuth({ clientId: "omni" }),
-  puppeteer: { headless: true, args: ["--no-sandbox", "--disable-setuid-sandbox"] },
+  authStrategy: new LocalAuth({
+    clientId: "omni",
+    // In the cloud this points at a mounted disk so the QR scan survives restarts.
+    dataPath: process.env.WWEBJS_DATA_PATH || undefined,
+  }),
+  puppeteer: {
+    headless: true,
+    // In Docker we use the distro's chromium instead of the bundled download.
+    executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
+    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
+  },
 });
 
 client.on("qr", (qr) => {
@@ -47,10 +76,12 @@ client.on("authenticated", () =>
   console.log("Authenticated — session saved. You won't need to scan again next time.")
 );
 
-client.on("ready", () => {
+client.on("ready", async () => {
+  await syncAllowed();
   console.log(`\n✅ OMNI WhatsApp bridge is LIVE. Forwarding texts -> ${WEBHOOK}`);
-  if (ALLOWED.length) {
-    console.log(`Production mode: accepting texts from ${ALLOWED.length} registered number(s),`);
+  const n = allAllowed().length;
+  if (n) {
+    console.log(`Production mode: accepting texts from ${n} registered branch phone(s),`);
     console.log("plus your own \"Message Yourself\" chat. Statuses and others are ignored.\n");
   } else {
     console.log('Demo mode (single phone): type a transaction in your own "Message Yourself" chat,');
@@ -77,7 +108,7 @@ client.on("message_create", async (msg) => {
     // always allowed — single-phone demo path
   } else if (msg.fromMe) {
     return; // your normal outgoing DMs to other people
-  } else if (ALLOWED.length === 0 || !isAllowed(sender)) {
+  } else if (allAllowed().length === 0 || !isAllowed(sender)) {
     return; // incoming from a non-registered number (or demo mode) — ignore
   }
 
@@ -107,7 +138,10 @@ client.on("message_create", async (msg) => {
   }
 });
 
-client.on("disconnected", (r) => console.log(`Disconnected: ${r}. Restart the bridge to reconnect.`));
+client.on("disconnected", (r) => {
+  console.log(`Disconnected: ${r}. Exiting so the supervisor (Docker) restarts the bridge.`);
+  process.exit(1);
+});
 
 console.log("Starting OMNI WhatsApp bridge... (first run may take a few seconds to open a browser)");
 client.initialize();

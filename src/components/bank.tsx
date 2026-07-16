@@ -7,13 +7,8 @@ import { Badge, Card } from "./ui";
 /** Cash cap meter for one branch. */
 function CapBar({ b }: { b: BranchSummary }) {
   const pctFull = Math.max(0, Math.min(100, Math.round(b.utilisation * 100)));
-  const tone = b.negative
-    ? "var(--danger)"
-    : b.overCap
-      ? "var(--danger)"
-      : pctFull >= 80
-        ? "var(--warning)"
-        : "var(--success)";
+  // Quiet ink while healthy; the accent takes over as the cap nears or breaks.
+  const tone = b.negative || b.overCap || pctFull >= 80 ? "var(--accent)" : "var(--fg)";
   return (
     <div className="mt-3">
       <div className="mb-1 flex items-center justify-between text-xs text-muted">
@@ -38,14 +33,14 @@ export function BranchCards({ branches }: { branches: BranchSummary[] }) {
               <div className="text-xs text-muted">{b.branch.code}</div>
             </div>
             {b.negative ? (
-              <Badge tone="danger-solid">Out of cash</Badge>
+              <Badge tone="ink">Out of cash</Badge>
             ) : b.overCap ? (
-              <Badge tone="danger-solid">Over cap</Badge>
+              <Badge tone="ink">Over cap</Badge>
             ) : (
-              <Badge tone="success">Healthy</Badge>
+              <Badge tone="muted">Healthy</Badge>
             )}
           </div>
-          <div className={`tnum mt-3 text-3xl font-semibold ${b.negative ? "text-danger" : "text-fg"}`}>
+          <div className={`tnum mt-3 text-3xl font-medium ${b.negative ? "text-accent" : "text-fg"}`}>
             {usd(b.float)}
           </div>
           <div className="text-xs text-muted">cash in the branch · cap {usd(b.cap)}</div>
@@ -53,11 +48,11 @@ export function BranchCards({ branches }: { branches: BranchSummary[] }) {
           <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
             <div className="flex justify-between">
               <dt className="text-muted">Taken in</dt>
-              <dd className="tnum text-success">{usd(b.cashIn)}</dd>
+              <dd className="tnum text-fg">{usd(b.cashIn)}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-muted">Paid out</dt>
-              <dd className="tnum text-danger">{usd(b.cashOut)}</dd>
+              <dd className="tnum text-accent">{usd(b.cashOut)}</dd>
             </div>
           </dl>
           <Link
@@ -78,11 +73,9 @@ export function BalancingPanel({ metrics: m }: { metrics: Metrics }) {
   return (
     <Card
       title="Balancing"
-      action={<Badge tone={ok ? "success" : "danger-solid"}>{ok ? "Balanced" : "Check the books"}</Badge>}
+      action={<Badge tone={ok ? "muted" : "ink"}>{ok ? "Balanced" : "Check the books"}</Badge>}
     >
-      <div
-        className={`border p-4 ${ok ? "border-success/40 tint-success" : "border-danger/50 tint-danger"}`}
-      >
+      <div className={`border p-4 ${ok ? "border-border bg-surface-2" : "border-accent tint-accent"}`}>
         <div className="text-lg font-semibold">
           {ok ? "The books balance" : "A branch has paid out cash it does not hold"}
         </div>

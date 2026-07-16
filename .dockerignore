@@ -1,0 +1,10 @@
+node_modules
+.next
+.wwebjs_auth
+.wwebjs_cache
+omni-data.json
+omni-data.json.tmp
+.git
+docs
+*.md
+API KEY.txt

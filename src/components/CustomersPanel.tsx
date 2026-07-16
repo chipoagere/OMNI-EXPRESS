@@ -82,7 +82,7 @@ export default function CustomersPanel({ customers }: { customers: CustomerSumma
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-fg">{c.customer.name}</span>
-                      {c.overdrawn && <Badge tone="danger-solid">Overdrawn</Badge>}
+                      {c.overdrawn && <Badge tone="ink">Overdrawn</Badge>}
                     </div>
                   </td>
                   <td className="tnum px-3 py-2 text-right font-semibold">{usd(c.balance)}</td>

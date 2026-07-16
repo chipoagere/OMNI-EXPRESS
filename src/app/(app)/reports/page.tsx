@@ -56,13 +56,13 @@ export default async function ReportsPage() {
         <Stat
           label="Flag rate"
           value={pct(metrics.flagRate)}
-          tone={metrics.flaggedCount ? "warning" : "fg"}
+          tone={metrics.flaggedCount ? "accent" : "fg"}
           hint={`${metrics.flaggedCount} of ${metrics.txnCount} txns`}
         />
         <Stat
           label="Branches"
           value={metrics.branchCount}
-          tone={metrics.negativeBranches ? "danger" : "fg"}
+          tone={metrics.negativeBranches ? "accent" : "fg"}
           hint={`${metrics.negativeBranches} out of cash · ${metrics.overCapBranches} over cap`}
         />
       </div>
@@ -82,12 +82,12 @@ export default async function ReportsPage() {
                   <div className="flex items-end gap-1" style={{ height: 168 }}>
                     <div
                       title={`Cash-in ${usd(d.cashIn)}`}
-                      className="w-3.5 bg-success"
+                      className="w-3.5 bg-fg"
                       style={{ height: inH }}
                     />
                     <div
                       title={`Cash-out ${usd(d.cashOut)}`}
-                      className="w-3.5 bg-danger"
+                      className="w-3.5 bg-accent"
                       style={{ height: outH }}
                     />
                   </div>
@@ -98,10 +98,10 @@ export default async function ReportsPage() {
           </div>
           <div className="mt-4 flex gap-4 border-t border-border pt-3 text-xs text-muted">
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 bg-success" /> Deposits
+              <span className="h-2.5 w-2.5 bg-fg" /> Deposits
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 bg-danger" /> Collections
+              <span className="h-2.5 w-2.5 bg-accent" /> Collections
             </span>
           </div>
         </Card>
@@ -116,8 +116,8 @@ export default async function ReportsPage() {
               </span>
             </div>
             <div className="flex h-3 w-full overflow-hidden border border-border">
-              <div className="bg-success" style={{ width: `${inShare}%` }} />
-              <div className="bg-danger" style={{ width: `${100 - inShare}%` }} />
+              <div className="bg-fg" style={{ width: `${inShare}%` }} />
+              <div className="bg-accent" style={{ width: `${100 - inShare}%` }} />
             </div>
           </div>
           <dl className="space-y-2 text-sm">

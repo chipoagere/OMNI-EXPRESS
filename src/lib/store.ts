@@ -6,7 +6,6 @@
 
 import fs from "fs";
 import path from "path";
-import { seedBranches, seedCustomers, seedTransactions, seedUsers } from "./seed";
 import { DEFAULT_SETTINGS } from "./constants";
 import { processLedger } from "./engine";
 import {
@@ -35,11 +34,13 @@ interface OmniStore {
   challenges: Record<string, string>; // userId -> current WebAuthn challenge
 }
 
-const DATA_FILE = path.join(process.cwd(), "omni-data.json");
+// Overridable so cloud deployments can point at a mounted persistent disk.
+const DATA_FILE =
+  process.env.OMNI_DATA_FILE || path.join(process.cwd(), "omni-data.json");
 const g = globalThis as unknown as { __omni?: OmniStore };
 
-/** An empty production store: no branches, no customers, no transactions.
- *  The first account to register becomes the Owner (see /api/auth/register). */
+/** An empty store: no branches, no customers, no transactions. The first-run
+ *  setup wizard (/setup) creates the Owner account and the real data. */
 function cleanState(): OmniStore {
   return {
     users: [],
@@ -55,33 +56,13 @@ function cleanState(): OmniStore {
   };
 }
 
-/** Demo store, used only when SEED_DEMO="true" (development / demos). */
-function demoState(): OmniStore {
-  return {
-    users: seedUsers(),
-    branches: seedBranches(),
-    customers: seedCustomers(),
-    transactions: seedTransactions(),
-    settings: { ...DEFAULT_SETTINGS },
-    txSeq: 5000,
-    userSeq: 100,
-    custSeq: 100,
-    branchSeq: 100,
-    challenges: {},
-  };
-}
-
-function seedState(): OmniStore {
-  return process.env.SEED_DEMO === "true" ? demoState() : cleanState();
-}
-
 function load(): OmniStore {
   try {
     if (fs.existsSync(DATA_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")) as Partial<OmniStore>;
-      // Pre-bank schema (no branches / settings / customers) — reseed cleanly.
+      // Pre-bank schema (no branches / settings / customers) — start clean.
       if (!Array.isArray(parsed.branches) || !parsed.settings || !Array.isArray(parsed.customers)) {
-        const fresh = seedState();
+        const fresh = cleanState();
         persistNow(fresh);
         return fresh;
       }
@@ -100,9 +81,9 @@ function load(): OmniStore {
       return parsed as OmniStore;
     }
   } catch {
-    // fall through to a fresh seed
+    // fall through to a fresh, empty store
   }
-  const fresh = seedState();
+  const fresh = cleanState();
   persistNow(fresh);
   return fresh;
 }
@@ -538,7 +519,7 @@ export function updateCredentialCounter(userId: string, credId: string, counter:
 }
 
 export function resetStore(): void {
-  g.__omni = seedState();
+  g.__omni = cleanState();
   persistNow(g.__omni);
 }
 

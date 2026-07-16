@@ -2,26 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ===== Design tokens (OKLCH). Strict neutral palette: true grays (chroma 0),
-   near-black ink as the only "accent" in light mode, near-white in dark. Status
-   colors (success/warning/danger) are reserved for transaction state and are
-   the only hues in the interface. ===== */
+/* ===== Design tokens (OKLCH). One quiet system: warm gallery neutrals
+   (ecru, bone, warm charcoal) and a SINGLE accent — a muted tobacco umber.
+   No status hues anywhere: state is typography, not color. Primary actions
+   are ink; the accent is reserved for emphasis, focus and flags. ===== */
 :root {
   color-scheme: light;
 
-  --bg: oklch(0.975 0 0); /* neutral off-white page */
-  --surface: oklch(1 0 0); /* white cards */
-  --surface-2: oklch(0.955 0 0); /* gray panels/rail/header */
-  --fg: oklch(0.205 0 0); /* near-black ink */
-  --muted: oklch(0.44 0 0);
-  --border: oklch(0.898 0 0);
+  --bg: oklch(0.972 0.005 85); /* ecru — warm gallery white */
+  --surface: oklch(0.988 0.003 85); /* bone-white cards */
+  --surface-2: oklch(0.951 0.006 85); /* warm panels/rail/header */
+  --fg: oklch(0.215 0.008 75); /* warm near-black ink */
+  --muted: oklch(0.46 0.01 75);
+  --border: oklch(0.895 0.008 80);
 
-  --accent: oklch(0.205 0 0); /* ink — primary actions are black on white */
-  --accent-fg: oklch(1 0 0);
-
-  --success: oklch(0.55 0.1 155);
-  --warning: oklch(0.6 0.11 80);
-  --danger: oklch(0.54 0.16 25);
+  --accent: oklch(0.45 0.062 60); /* tobacco umber — the one accent */
+  --accent-fg: oklch(0.985 0.003 85);
 
   /* Motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -36,19 +32,15 @@
 .dark {
   color-scheme: dark;
 
-  --bg: oklch(0.185 0 0); /* neutral charcoal */
-  --surface: oklch(0.225 0 0);
-  --surface-2: oklch(0.26 0 0);
-  --fg: oklch(0.93 0 0);
-  --muted: oklch(0.715 0 0);
-  --border: oklch(0.33 0 0);
+  --bg: oklch(0.192 0.006 75); /* warm charcoal */
+  --surface: oklch(0.228 0.006 75);
+  --surface-2: oklch(0.263 0.006 75);
+  --fg: oklch(0.928 0.005 85);
+  --muted: oklch(0.705 0.008 80);
+  --border: oklch(0.332 0.007 75);
 
-  --accent: oklch(0.93 0 0); /* near-white — primary actions invert */
-  --accent-fg: oklch(0.185 0 0);
-
-  --success: oklch(0.72 0.11 155);
-  --warning: oklch(0.78 0.11 80);
-  --danger: oklch(0.7 0.14 25);
+  --accent: oklch(0.775 0.055 70); /* lifted umber for dark surfaces */
+  --accent-fg: oklch(0.192 0.006 75);
 }
 
 html[data-sidebar="collapsed"] {
@@ -117,14 +109,14 @@ html[data-sidebar="collapsed"] {
   height: 7px;
   width: 7px;
   border-radius: 999px;
-  background: var(--success);
-  box-shadow: 0 0 0 0 color-mix(in oklch, var(--success) 55%, transparent);
+  background: var(--accent);
+  box-shadow: 0 0 0 0 color-mix(in oklch, var(--accent) 50%, transparent);
   animation: omni-pulse 1.9s var(--ease-out) infinite;
   display: inline-block;
 }
 @keyframes omni-pulse {
   0% {
-    box-shadow: 0 0 0 0 color-mix(in oklch, var(--success) 55%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--accent) 50%, transparent);
   }
   70% {
     box-shadow: 0 0 0 6px transparent;
@@ -176,38 +168,35 @@ html[data-sidebar="collapsed"] .app-rail .rail-collapse-icon {
   background: var(--surface-2);
 }
 
-/* ===== State tints — solid-hue text on a soft same-hue wash. Defined
-   explicitly (not via Tailwind alpha modifiers) so they behave identically
-   across the OKLCH token ramps in light and dark. ===== */
-.tint-success {
-  background: color-mix(in oklch, var(--success) 14%, transparent);
-  color: color-mix(in oklch, var(--success) 78%, var(--fg));
-}
-.tint-warning {
-  background: color-mix(in oklch, var(--warning) 18%, transparent);
-  color: color-mix(in oklch, var(--warning) 62%, var(--fg));
-}
-.tint-danger {
-  background: color-mix(in oklch, var(--danger) 14%, transparent);
-  color: color-mix(in oklch, var(--danger) 82%, var(--fg));
-}
-.tint-danger-solid {
-  background: var(--danger);
-  color: white;
-}
+/* ===== State treatments — monochrome + the one accent. State is carried by
+   weight, case and containment, never by extra hues. Defined explicitly so
+   they behave identically across the light and dark token ramps. ===== */
 .tint-muted {
-  background: color-mix(in oklch, var(--muted) 14%, transparent);
+  background: color-mix(in oklch, var(--muted) 12%, transparent);
   color: var(--muted);
 }
+.tint-outline {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--fg);
+}
+.tint-ink {
+  background: var(--fg);
+  color: var(--bg);
+}
 .tint-accent {
-  background: color-mix(in oklch, var(--accent) 20%, transparent);
-  color: color-mix(in oklch, var(--accent) 60%, var(--fg));
+  background: color-mix(in oklch, var(--accent) 12%, transparent);
+  color: color-mix(in oklch, var(--accent) 85%, var(--fg));
+}
+.tint-accent-solid {
+  background: var(--accent);
+  color: var(--accent-fg);
 }
 .row-flagged {
-  background: color-mix(in oklch, var(--danger) 8%, transparent);
+  background: color-mix(in oklch, var(--accent) 7%, transparent);
 }
 .row-pending {
-  background: color-mix(in oklch, var(--warning) 9%, transparent);
+  background: color-mix(in oklch, var(--fg) 3%, transparent);
 }
 .row-handoff {
   color: var(--muted);

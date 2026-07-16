@@ -11,7 +11,7 @@ export type TxType = "cash-in" | "cash-out";
 /** deposit = money in, credited to a customer · collection = payout to a
  *  customer (or their sendee) · transfer = physical cash moved branch→branch. */
 export type TxKind = "deposit" | "collection" | "transfer";
-export type TxSource = "seed" | "whatsapp" | "app" | "import";
+export type TxSource = "whatsapp" | "app" | "import";
 export type TxStatus = "Pending" | "Verified" | "Flagged";
 export type VerifyMethod = "password" | "passkey" | "document";
 
@@ -58,6 +58,7 @@ export interface Settings {
   branchCap: number; // default max cash a branch may hold
   flagThreshold: number; // flag any transaction above this ($2,000)
   flagPhone: string; // the central number every large txn reports to
+  setupComplete: boolean; // the first-run wizard has been finished
 }
 
 export interface User {

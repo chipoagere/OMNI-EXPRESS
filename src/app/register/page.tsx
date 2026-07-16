@@ -1,11 +1,13 @@
+import { redirect } from "next/navigation";
 import { getSettings, userCount } from "@/lib/store";
 import RegisterClient from "./RegisterClient";
 
+// Reads live store state (first-run redirect, business name) on every request.
+export const dynamic = "force-dynamic";
+
 export default function RegisterPage() {
-  return (
-    <RegisterClient
-      firstRun={userCount() === 0}
-      businessName={getSettings().businessName || "OMNI EXPRESS"}
-    />
-  );
+  // A clean install is set up through the wizard, not self-registration.
+  if (userCount() === 0) redirect("/setup");
+
+  return <RegisterClient businessName={getSettings().businessName || "OMNI EXPRESS"} />;
 }

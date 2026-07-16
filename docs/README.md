@@ -195,7 +195,6 @@ dashboard and subscribe to `messages`. See `DEPLOY.md`.
 
 **Security switches for production** (in `.env.local`):
 
-- `SEED_DEMO` — leave unset so the app boots empty (no demo accounts).
 - `WHATSAPP_ENFORCE_ALLOWLIST="true"` — only numbers registered on the Branches
   page (or listed in `WHATSAPP_ALLOWED_SENDERS`) can create transactions.
 - `AUTH_SECRET` — set to a long random string.
@@ -211,4 +210,4 @@ The full go-live checklist is in `DEPLOY.md`.
 | Wrong customer name on an entry | The AI was rate-limited and the fallback reader guessed. The amounts are still right; the pattern `Branch - Name deposited Amount` always reads cleanly. |
 | "Books OUT OF BALANCE" on Overview | A branch paid out more than it holds. Check Flagged, then record a transfer to cover it. |
 | AI briefing says "deterministic" | No/rate-limited OpenRouter key. Everything still works; add credit or a key in `.env.local` for live AI. |
-| Demo accounts show on login | `SEED_DEMO="true"` with demo data loaded. Unset it and use Start fresh for production. |
+| Need to start over | Settings → Start fresh wipes everything except your account and re-runs the setup wizard. |

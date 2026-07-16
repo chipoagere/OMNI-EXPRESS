@@ -77,8 +77,8 @@ export default async function BranchSheetPage({ params }: { params: Promise<{ id
                     {r.dateLabel} <span className="text-muted">{r.time}</span>
                   </td>
                   <td className="py-1.5 pr-2">{who}</td>
-                  <td className="tnum py-1.5 pr-2 text-right text-success">{inAmt ? usd(inAmt) : ""}</td>
-                  <td className="tnum py-1.5 pr-2 text-right text-danger">{outAmt ? usd(outAmt) : ""}</td>
+                  <td className="tnum py-1.5 pr-2 text-right">{inAmt ? usd(inAmt) : ""}</td>
+                  <td className="tnum py-1.5 pr-2 text-right">{outAmt ? usd(outAmt) : ""}</td>
                   <td className="tnum py-1.5 text-right font-medium">{usd(r.runningBalance)}</td>
                 </tr>
               );

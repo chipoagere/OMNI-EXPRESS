@@ -11,10 +11,10 @@ export function PageHeader({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-3 border-b border-border pb-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+        <h1 className="text-xl font-medium uppercase tracking-[0.1em]">{title}</h1>
+        {subtitle && <p className="mt-1.5 text-sm text-muted">{subtitle}</p>}
       </div>
       {children ? <div className="flex items-center gap-2">{children}</div> : null}
     </div>
@@ -40,7 +40,9 @@ export function Card({
       {(title || action) && (
         <div className="mb-5 flex items-center justify-between gap-3">
           {title && (
-            <h2 className="text-sm font-semibold tracking-tight text-fg">{title}</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+              {title}
+            </h2>
           )}
           {action}
         </div>
@@ -60,50 +62,45 @@ export function Stat({
   label: string;
   value: string | number;
   hint?: string;
-  tone?: "fg" | "success" | "warning" | "danger" | "accent";
+  tone?: "fg" | "muted" | "accent";
 }) {
-  const color =
-    tone === "success"
-      ? "text-success"
-      : tone === "warning"
-        ? "text-warning"
-        : tone === "danger"
-          ? "text-danger"
-          : tone === "accent"
-            ? "text-accent"
-            : "text-fg";
+  const color = tone === "accent" ? "text-accent" : tone === "muted" ? "text-muted" : "text-fg";
   return (
     <div className="rounded-none border border-border bg-surface p-5 shadow-sm">
-      <div className={`tnum text-3xl font-semibold tracking-tight ${color}`}>{value}</div>
-      <div className="mt-1 text-sm font-medium text-muted">{label}</div>
+      <div className={`tnum text-3xl font-medium tracking-tight ${color}`}>{value}</div>
+      <div className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+        {label}
+      </div>
       {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
     </div>
   );
 }
 
-// ===== Badges =====
+// ===== Badges — monochrome vocabulary: quiet, outlined, ink, accent. =====
 export function Badge({
   children,
   tone = "muted",
   className = "",
 }: {
   children: React.ReactNode;
-  tone?: "muted" | "success" | "warning" | "danger" | "danger-solid" | "accent";
+  tone?: "muted" | "outline" | "ink" | "accent" | "accent-solid";
   className?: string;
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-none px-2 py-0.5 text-xs font-semibold uppercase tracking-wide tint-${tone} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-none px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] tint-${tone} ${className}`}
     >
       {children}
     </span>
   );
 }
 
-const STATUS_TONE: Record<TxStatus, "success" | "warning" | "danger-solid"> = {
-  Verified: "success",
-  Pending: "warning",
-  Flagged: "danger-solid",
+/** State without status colors: verified is quiet, pending is outlined
+ *  (unresolved), flagged is solid ink — the loudest mark in the system. */
+const STATUS_TONE: Record<TxStatus, "muted" | "outline" | "ink"> = {
+  Verified: "muted",
+  Pending: "outline",
+  Flagged: "ink",
 };
 
 export function StatusBadge({ status }: { status: TxStatus }) {
@@ -113,8 +110,8 @@ export function StatusBadge({ status }: { status: TxStatus }) {
 export function TypeBadge({ type, kind }: { type: TxType; kind: TxKind }) {
   if (kind === "transfer") return <Badge tone="muted">Transfer</Badge>;
   return (
-    <Badge tone={kind === "deposit" ? "success" : "danger"}>
-      {kind === "deposit" ? "Deposit" : "Collection"}
+    <Badge tone={kind === "deposit" ? "muted" : "outline"}>
+      {kind === "deposit" ? "+ Deposit" : "− Collection"}
     </Badge>
   );
 }
@@ -125,11 +122,13 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   loading?: boolean;
 };
 
+// Primary actions are ink; destructive actions carry the accent — the only
+// color in the interface, reserved for moments that deserve attention.
 const buttonVariants: Record<NonNullable<ButtonProps["variant"]>, string> = {
-  primary: "bg-accent text-accent-fg hover:brightness-95",
+  primary: "bg-fg text-bg hover:opacity-90",
   secondary: "border border-border bg-surface text-fg hover:bg-surface-2",
   ghost: "text-muted hover:bg-surface-2 hover:text-fg",
-  danger: "bg-danger text-white hover:brightness-95",
+  danger: "bg-accent text-accent-fg hover:opacity-90",
 };
 
 export function Button({
@@ -143,7 +142,7 @@ export function Button({
   return (
     <button
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 rounded-none px-4 py-2 text-sm font-semibold transition disabled:pointer-events-none disabled:opacity-60 ${buttonVariants[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-none px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] transition disabled:pointer-events-none disabled:opacity-60 ${buttonVariants[variant]} ${className}`}
       {...props}
     >
       {loading && (
@@ -176,7 +175,7 @@ export function Field({
       <span className="mb-1 block text-xs font-medium text-muted">{label}</span>
       {children}
       {error ? (
-        <span className="mt-1 block text-xs text-danger">{error}</span>
+        <span className="mt-1 block text-xs text-accent">{error}</span>
       ) : hint ? (
         <span className="mt-1 block text-xs text-muted">{hint}</span>
       ) : null}

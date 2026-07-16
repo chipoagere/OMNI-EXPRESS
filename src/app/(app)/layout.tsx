@@ -34,6 +34,8 @@ export default async function AppLayout({
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   const settings = getSettings();
+  // The owner finishes the first-run wizard before using the dashboards.
+  if (!settings.setupComplete && user.role === "EXECUTIVE") redirect("/setup");
 
   return (
     <div className="min-h-screen bg-bg">

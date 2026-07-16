@@ -38,7 +38,7 @@ export default function FlaggedPanel({
       title="Flagged transactions"
       action={
         <div className="flex items-center gap-2">
-          <Badge tone={flagged.length ? "danger-solid" : "success"}>{flagged.length}</Badge>
+          <Badge tone={flagged.length ? "ink" : "muted"}>{flagged.length}</Badge>
           {flagged.length > 0 && (
             <Button variant="secondary" onClick={exportCsv}>
               Export CSV
@@ -61,7 +61,7 @@ export default function FlaggedPanel({
                 <div className="truncate text-sm font-medium text-fg">
                   {r.customerName ?? r.branchName} · {r.branchName}
                 </div>
-                <div className="text-xs text-danger">⚠ {r.flagReason}</div>
+                <div className="text-xs text-accent">⚠ {r.flagReason}</div>
                 <div className="tnum font-mono text-[11px] text-muted">
                   {r.id} · {r.dateLabel} {r.time}
                 </div>

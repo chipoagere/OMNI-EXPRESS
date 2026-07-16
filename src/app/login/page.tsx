@@ -1,21 +1,14 @@
 import { redirect } from "next/navigation";
-import { findUserByEmail, getSettings, userCount } from "@/lib/store";
+import { getSettings, userCount } from "@/lib/store";
 import LoginClient from "./LoginClient";
 
+// Reads live store state (first-run redirect, business name) on every request.
+export const dynamic = "force-dynamic";
+
 export default function LoginPage() {
-  // First run on a clean install: no accounts exist yet, so the first thing to
-  // do is create the owner account.
-  if (userCount() === 0) redirect("/register");
+  // First run on a clean install: no accounts exist yet, so the setup wizard
+  // runs before anything else.
+  if (userCount() === 0) redirect("/setup");
 
-  // Demo shortcuts appear only when the demo data is actually loaded — a
-  // production install never shows demo credentials on its login screen.
-  const showDemo =
-    process.env.SEED_DEMO === "true" && Boolean(findUserByEmail("manager@omni.express"));
-
-  return (
-    <LoginClient
-      showDemo={showDemo}
-      businessName={getSettings().businessName || "OMNI EXPRESS"}
-    />
-  );
+  return <LoginClient businessName={getSettings().businessName || "OMNI EXPRESS"} />;
 }

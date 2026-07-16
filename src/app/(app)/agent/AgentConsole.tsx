@@ -291,11 +291,11 @@ export default function AgentConsole({
     <>
       <PageHeader title={`${branch.name} branch`} subtitle={`Signed in as ${user.name}.`}>
         {branch.negative ? (
-          <Badge tone="danger-solid">Out of cash</Badge>
+          <Badge tone="ink">Out of cash</Badge>
         ) : branch.overCap ? (
-          <Badge tone="danger-solid">Over cash cap</Badge>
+          <Badge tone="ink">Over cash cap</Badge>
         ) : (
-          <Badge tone="success">
+          <Badge tone="muted">
             <span className="pulse-dot mr-1" /> Open
           </Badge>
         )}
@@ -305,19 +305,19 @@ export default function AgentConsole({
       <div className="mb-4 grid gap-px border border-border bg-border sm:grid-cols-3">
         <div className="bg-surface p-5">
           <div className="text-xs uppercase tracking-wide text-muted">Cash in this branch</div>
-          <div className={`tnum mt-1 text-3xl font-semibold ${branch.negative ? "text-danger" : "text-fg"}`}>
+          <div className={`tnum mt-1 text-3xl font-medium ${branch.negative ? "text-accent" : "text-fg"}`}>
             {usd(branch.float)}
           </div>
           <div className="text-xs text-muted">You can pay out up to {usd(Math.max(0, canPayOut))}</div>
         </div>
         <div className="bg-surface p-5">
           <div className="text-xs uppercase tracking-wide text-muted">Taken in</div>
-          <div className="tnum mt-1 text-3xl font-semibold text-success">{usd(branch.cashIn)}</div>
+          <div className="tnum mt-1 text-3xl font-medium text-fg">{usd(branch.cashIn)}</div>
           <div className="text-xs text-muted">deposits received here</div>
         </div>
         <div className="bg-surface p-5">
           <div className="text-xs uppercase tracking-wide text-muted">Paid out</div>
-          <div className="tnum mt-1 text-3xl font-semibold text-danger">{usd(branch.cashOut)}</div>
+          <div className="tnum mt-1 text-3xl font-medium text-accent">{usd(branch.cashOut)}</div>
           <div className="text-xs text-muted">collections paid here</div>
         </div>
       </div>
@@ -328,7 +328,7 @@ export default function AgentConsole({
           onClick={() => setAction("deposit")}
           className="group flex flex-col items-start gap-1 border border-border bg-surface p-5 text-left shadow-sm transition hover:border-accent"
         >
-          <span className="grid h-10 w-10 place-items-center bg-success/15 text-success">＋</span>
+          <span className="grid h-10 w-10 place-items-center border border-border bg-surface-2 text-fg">＋</span>
           <span className="mt-1 text-base font-semibold">Take a deposit</span>
           <span className="text-xs text-muted">Someone brings in cash</span>
         </button>
@@ -336,7 +336,7 @@ export default function AgentConsole({
           onClick={() => setAction("collect")}
           className="group flex flex-col items-start gap-1 border border-border bg-surface p-5 text-left shadow-sm transition hover:border-accent"
         >
-          <span className="grid h-10 w-10 place-items-center bg-danger/15 text-danger">￭</span>
+          <span className="grid h-10 w-10 place-items-center border border-border bg-surface-2 text-accent">−</span>
           <span className="mt-1 text-base font-semibold">Pay out cash</span>
           <span className="text-xs text-muted">Someone collects money</span>
         </button>
@@ -344,7 +344,7 @@ export default function AgentConsole({
           onClick={() => setAction("transfer")}
           className="group flex flex-col items-start gap-1 border border-border bg-surface p-5 text-left shadow-sm transition hover:border-accent"
         >
-          <span className="grid h-10 w-10 place-items-center bg-accent/20 text-accent">⇄</span>
+          <span className="grid h-10 w-10 place-items-center border border-border bg-surface-2 text-muted">⇄</span>
           <span className="mt-1 text-base font-semibold">Send cash to a branch</span>
           <span className="text-xs text-muted">Move money between branches</span>
         </button>
@@ -352,7 +352,7 @@ export default function AgentConsole({
 
       {/* Receipt ready */}
       {receipt && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-success/40 tint-success p-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-border bg-surface-2 p-4">
           <div className="text-sm">
             Deposit recorded for <span className="font-semibold">{receipt.name}</span> ·{" "}
             {usd(receipt.credited)} credited.
@@ -372,7 +372,7 @@ export default function AgentConsole({
         {/* Authorize queue */}
         <Card
           title="Confirm payouts"
-          action={<Badge tone={pending.length ? "warning" : "success"}>{pending.length} to confirm</Badge>}
+          action={<Badge tone={pending.length ? "outline" : "muted"}>{pending.length} to confirm</Badge>}
         >
           {pending.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted">
@@ -392,10 +392,10 @@ export default function AgentConsole({
                     <div className="text-xs text-muted">
                       from {r.customerName ?? "account"} · {r.dateLabel} {r.time}
                     </div>
-                    {r.flagReason && <div className="text-xs text-danger">⚠ {r.flagReason}</div>}
+                    {r.flagReason && <div className="text-xs text-accent">⚠ {r.flagReason}</div>}
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
-                    <span className="tnum text-sm font-semibold text-danger">
+                    <span className="tnum text-sm font-semibold text-accent">
                       {signedUsd(r.amount, "cash-out")}
                     </span>
                     <Button variant="secondary" onClick={() => openVerify(r)}>
@@ -432,7 +432,7 @@ export default function AgentConsole({
               </div>
             </div>
             {user.hasPasskey ? (
-              <Badge tone="success">Active</Badge>
+              <Badge tone="muted">Active</Badge>
             ) : (
               <Button variant="secondary" loading={registering} onClick={doRegisterPasskey}>
                 Register
@@ -447,7 +447,7 @@ export default function AgentConsole({
               </div>
             </div>
             {user.idVerified ? (
-              <Badge tone="success">Verified</Badge>
+              <Badge tone="muted">Verified</Badge>
             ) : (
               <Button variant="secondary" loading={onboardScanning} onClick={() => onboardFileRef.current?.click()}>
                 Scan ID
@@ -598,7 +598,7 @@ export default function AgentConsole({
                 from {target.customerName ?? "account"} · {target.id}
               </div>
             </div>
-            <div className="tnum text-lg font-semibold text-danger">{signedUsd(target.amount, "cash-out")}</div>
+            <div className="tnum text-lg font-semibold text-accent">{signedUsd(target.amount, "cash-out")}</div>
           </div>
         )}
 
@@ -656,7 +656,7 @@ export default function AgentConsole({
               </Button>
             ) : (
               <div className="space-y-2">
-                <div className="border border-border tint-warning px-3 py-2 text-xs">
+                <div className="border border-border bg-surface-2 px-3 py-2 text-xs text-muted">
                   No passkey yet. Register one to use biometric.
                 </div>
                 <Button variant="secondary" loading={registering} onClick={doRegisterPasskey} className="w-full">
@@ -675,7 +675,7 @@ export default function AgentConsole({
             </Button>
             <input ref={modalFileRef} type="file" accept="image/*" capture="environment" hidden onChange={onModalId} />
             {scanResult && (
-              <div className={`border px-3 py-2 text-xs ${scanResult.ok ? "border-success/40 tint-success" : "border-danger/40 tint-danger"}`}>
+              <div className={`border px-3 py-2 text-xs ${scanResult.ok ? "border-border bg-surface-2" : "border-accent tint-accent"}`}>
                 <div className="font-medium">{scanResult.message}</div>
               </div>
             )}

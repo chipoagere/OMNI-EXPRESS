@@ -36,6 +36,12 @@ export async function POST(req: Request) {
   if (body.omniNumber !== undefined) {
     patch.omniNumber = String(body.omniNumber).trim();
   }
+  if (body.setupComplete !== undefined) {
+    if (user.role !== "EXECUTIVE") {
+      return NextResponse.json({ error: "Only the owner can finish setup." }, { status: 403 });
+    }
+    patch.setupComplete = body.setupComplete === true;
+  }
 
   const settings = updateSettings(patch);
   return NextResponse.json({ ok: true, settings: settings ?? getSettings() });

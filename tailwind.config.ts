@@ -7,7 +7,7 @@ const config: Config = {
     extend: {
       colors: {
         // Semantic tokens driven by CSS variables (see globals.css).
-        // Strict neutral palette: the only hues are the three status colors.
+        // Warm neutrals + one accent. No status hues exist in the system.
         bg: "var(--bg)",
         surface: "var(--surface)",
         "surface-2": "var(--surface-2)",
@@ -15,9 +15,6 @@ const config: Config = {
         muted: "var(--muted)",
         border: "var(--border)",
         accent: { DEFAULT: "var(--accent)", fg: "var(--accent-fg)" },
-        success: "var(--success)",
-        warning: "var(--warning)",
-        danger: "var(--danger)",
       },
       fontFamily: {
         sans: ["var(--font-geist-sans)", "ui-sans-serif", "system-ui", "sans-serif"],

@@ -1,0 +1,35 @@
+# OMNI EXPRESS on one cloud VM: the app + the WhatsApp bridge.
+#   docker compose up -d --build
+#   docker compose logs -f bridge     <- shows the QR to scan (first run only)
+# Both volumes live on the VM's persistent disk, so the ledger and the
+# WhatsApp session survive restarts, redeploys and reboots.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "80:3000"
+    env_file: .env.local
+    environment:
+      OMNI_DATA_FILE: /data/omni-data.json
+    volumes:
+      - omni-data:/data
+
+  bridge:
+    build:
+      context: .
+      dockerfile: Dockerfile.bridge
+    restart: unless-stopped
+    depends_on:
+      - app
+    env_file: .env.local
+    environment:
+      OMNI_URL: http://app:3000
+      WWEBJS_DATA_PATH: /session
+      PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium
+    volumes:
+      - wwebjs-session:/session
+
+volumes:
+  omni-data:
+  wwebjs-session:
