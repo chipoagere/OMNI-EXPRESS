@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { usd } from "@/lib/format";
@@ -139,6 +140,12 @@ export default function BranchesManager({ branches }: { branches: BranchRow[] })
                 </div>
               </div>
               <div className="flex items-center gap-2">
+                <Link
+                  href={`/branches/${b.id}`}
+                  className="inline-flex items-center justify-center gap-2 rounded-none bg-fg px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-bg transition hover:opacity-90"
+                >
+                  Open dashboard
+                </Link>
                 {editing !== b.id && (
                   <Button variant="secondary" onClick={() => startEdit(b)}>
                     Edit numbers

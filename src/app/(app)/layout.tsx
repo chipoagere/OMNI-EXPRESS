@@ -13,6 +13,7 @@ function navFor(role: Role): NavItem[] {
   }
   const items: NavItem[] = [
     { href: "/overview", label: "Overview", icon: "overview" },
+    { href: "/day-end", label: "Day end", icon: "verify" },
     { href: "/transactions", label: "Transactions", icon: "list" },
     { href: "/customers", label: "Customers", icon: "customers" },
     { href: "/flagged", label: "Flagged", icon: "flag" },

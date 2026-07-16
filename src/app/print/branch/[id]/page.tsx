@@ -23,7 +23,7 @@ export default async function BranchSheetPage({ params }: { params: Promise<{ id
     );
   }
 
-  const rows = branchLedger(ledger.rows, id);
+  const rows = branchLedger(ledger.rows, id, summary.branch.startingCash);
   const generated = new Date().toISOString().slice(0, 10);
 
   return (

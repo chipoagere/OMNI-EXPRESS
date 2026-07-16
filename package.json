@@ -4,7 +4,7 @@
   "private": true,
   "description": "OMNI EXPRESS — WhatsApp-native cash-in / cash-out liquidity network with per-transaction verification and AI oversight.",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -H 0.0.0.0",
     "build": "next build",
     "start": "next start"
   },

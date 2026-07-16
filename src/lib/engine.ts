@@ -300,9 +300,15 @@ function computeMetrics(
   };
 }
 
-/** One branch's ledger with a running float, in chronological order. */
-export function branchLedger(rows: ProcessedTransaction[], branchId: string): ProcessedTransaction[] {
-  let float = 0;
+/** One branch's ledger with a running float, in chronological order.
+ *  Pass the branch's starting cash as `opening` so the running drawer
+ *  matches what is physically in it. */
+export function branchLedger(
+  rows: ProcessedTransaction[],
+  branchId: string,
+  opening = 0
+): ProcessedTransaction[] {
+  let float = opening;
   const out: ProcessedTransaction[] = [];
   for (const r of rows) {
     const isSource = r.branchId === branchId;
@@ -317,6 +323,143 @@ export function branchLedger(rows: ProcessedTransaction[], branchId: string): Pr
     out.push({ ...r, branchFloatAfter: float, runningBalance: float });
   }
   return out;
+}
+
+// ------------------------------------------------------------------
+// Day-end balancing. For a chosen date, derive what every branch's
+// drawer held at open, what moved during the day, and what the drawer
+// should hold at close — the number the clerk counts against.
+// ------------------------------------------------------------------
+export interface DayEndBranchRow {
+  branch: Branch;
+  opening: number; // cash at start of the day (starting cash + all prior days)
+  deposits: number;
+  depositCount: number;
+  collections: number;
+  collectionCount: number;
+  transfersIn: number;
+  transfersOut: number;
+  fees: number; // fees kept at this branch today (part of the drawer)
+  closing: number; // what the drawer should hold at close
+  unconfirmedCount: number; // today's entries not yet verified
+  txnCount: number; // today's entries touching this branch
+}
+
+export interface DayEndReport {
+  dateISO: string;
+  branches: DayEndBranchRow[];
+  entries: ProcessedTransaction[]; // everything recorded on that date
+  totals: {
+    opening: number;
+    deposits: number;
+    collections: number;
+    transfers: number;
+    fees: number;
+    closing: number;
+    unconfirmedCount: number;
+    entryCount: number;
+  };
+  shortBranches: number; // branches expected to close below zero
+}
+
+export function dayEndReport(
+  rows: ProcessedTransaction[],
+  branches: Branch[],
+  dateISO: string
+): DayEndReport {
+  const byId = new Map<string, DayEndBranchRow>();
+  for (const b of branches) {
+    byId.set(b.id, {
+      branch: b,
+      opening: b.startingCash,
+      deposits: 0,
+      depositCount: 0,
+      collections: 0,
+      collectionCount: 0,
+      transfersIn: 0,
+      transfersOut: 0,
+      fees: 0,
+      closing: 0,
+      unconfirmedCount: 0,
+      txnCount: 0,
+    });
+  }
+
+  const entries: ProcessedTransaction[] = [];
+
+  // rows are already chronological; YYYY-MM-DD compares correctly as text.
+  for (const r of rows) {
+    if (r.dateISO > dateISO) continue;
+    const src = byId.get(r.branchId);
+    const dst = r.kind === "transfer" && r.toBranchId ? byId.get(r.toBranchId) : undefined;
+
+    if (r.dateISO < dateISO) {
+      // Before today: fold into the opening drawer.
+      if (src) {
+        if (r.kind === "deposit") src.opening += r.amount;
+        else src.opening -= r.amount; // collection or transfer out
+      }
+      if (dst) dst.opening += r.amount;
+      continue;
+    }
+
+    // Today's movement.
+    entries.push(r);
+    if (src) {
+      src.txnCount += 1;
+      if (!r.verified) src.unconfirmedCount += 1;
+      if (r.kind === "deposit") {
+        src.deposits += r.amount;
+        src.depositCount += 1;
+        src.fees += r.fee;
+      } else if (r.kind === "collection") {
+        src.collections += r.amount;
+        src.collectionCount += 1;
+      } else {
+        src.transfersOut += r.amount;
+      }
+    }
+    if (dst) {
+      dst.transfersIn += r.amount;
+      dst.txnCount += 1;
+    }
+  }
+
+  const list = Array.from(byId.values());
+  for (const b of list) {
+    b.closing = b.opening + b.deposits - b.collections + b.transfersIn - b.transfersOut;
+  }
+
+  const totals = list.reduce(
+    (t, b) => ({
+      opening: t.opening + b.opening,
+      deposits: t.deposits + b.deposits,
+      collections: t.collections + b.collections,
+      transfers: t.transfers + b.transfersOut,
+      fees: t.fees + b.fees,
+      closing: t.closing + b.closing,
+      unconfirmedCount: t.unconfirmedCount + b.unconfirmedCount,
+      entryCount: t.entryCount,
+    }),
+    {
+      opening: 0,
+      deposits: 0,
+      collections: 0,
+      transfers: 0,
+      fees: 0,
+      closing: 0,
+      unconfirmedCount: 0,
+      entryCount: entries.length,
+    }
+  );
+
+  return {
+    dateISO,
+    branches: list,
+    entries,
+    totals,
+    shortBranches: list.filter((b) => b.closing < 0).length,
+  };
 }
 
 // ------------------------------------------------------------------

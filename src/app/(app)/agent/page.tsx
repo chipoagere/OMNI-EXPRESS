@@ -15,14 +15,16 @@ export default async function AgentPage() {
         <PageHeader title="No branch yet" subtitle={`Signed in as ${user.name}.`} />
         <Card title="Waiting for a branch">
           <p className="text-sm text-muted">
-            Your account is not linked to a branch yet. Ask a manager to assign you to one.
+            Your account is not linked to a branch yet. Ask a manager to assign you to
+            one under Clerks on their Branches page — the moment they do, your
+            branch&apos;s drawer appears here.
           </p>
         </Card>
       </>
     );
   }
 
-  const mine = branchLedger(ledger.rows, user.branchId);
+  const mine = branchLedger(ledger.rows, user.branchId, summary.branch.startingCash);
 
   return (
     <AgentConsole

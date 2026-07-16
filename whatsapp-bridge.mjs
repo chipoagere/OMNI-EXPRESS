@@ -18,6 +18,34 @@
 import pkg from "whatsapp-web.js";
 const { Client, LocalAuth } = pkg;
 import qrcode from "qrcode-terminal";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+// Share the app's .env.local so the bridge and the app read ONE config file.
+// (Plain `node` does not load .env.local — only Next does — so without this,
+// BRIDGE_SECRET / WHATSAPP_ALLOWED_SENDERS set there were invisible here.)
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+for (const file of [".env.local", ".env"]) {
+  try {
+    const text = fs.readFileSync(path.join(HERE, file), "utf8");
+    for (const line of text.split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (!m) continue;
+      const key = m[1];
+      let value = m[2].replace(/\s+#.*$/, "").trim();
+      if (
+        (value.startsWith('"') && value.endsWith('"')) ||
+        (value.startsWith("'") && value.endsWith("'"))
+      ) {
+        value = value.slice(1, -1);
+      }
+      if (!(key in process.env)) process.env[key] = value; // real env wins
+    }
+  } catch {
+    /* file absent — fine */
+  }
+}
 
 const OMNI_URL = (process.env.OMNI_URL || "http://localhost:3000").replace(/\/$/, "");
 const WEBHOOK = `${OMNI_URL}/api/webhook/whatsapp`;
@@ -32,6 +60,7 @@ const ENV_ALLOWED = (process.env.WHATSAPP_ALLOWED_SENDERS || "")
   .map((n) => n.replace(/\D/g, ""))
   .filter(Boolean);
 let appAllowed = [];
+let syncUnreachableWarned = false;
 
 async function syncAllowed() {
   if (!process.env.BRIDGE_SECRET) return;
@@ -39,11 +68,31 @@ async function syncAllowed() {
     const res = await fetch(`${OMNI_URL}/api/bridge/allowed`, {
       headers: { "x-bridge-secret": process.env.BRIDGE_SECRET },
     });
-    if (!res.ok) return;
+    if (!res.ok) {
+      console.log(
+        `[sync] Could not read branch phones from the app (HTTP ${res.status}). ` +
+          `Check that BRIDGE_SECRET matches in .env.local and the app was restarted after setting it.`
+      );
+      return;
+    }
     const data = await res.json();
+    const before = appAllowed.join(",");
     appAllowed = (data.numbers || []).map((n) => String(n).replace(/\D/g, "")).filter(Boolean);
-  } catch {
-    /* app not up yet — keep the last list */
+    if (appAllowed.join(",") !== before) {
+      console.log(`[sync] Branch phones from the app: ${appAllowed.length ? appAllowed.join(", ") : "(none registered yet)"}`);
+    }
+    syncUnreachableWarned = false;
+  } catch (e) {
+    // Say WHY, once per outage — a silent failure here meant every branch phone
+    // stayed blocked while the app was bound to another interface (e.g. -H <ip>).
+    if (!syncUnreachableWarned) {
+      syncUnreachableWarned = true;
+      console.log(
+        `[sync] Cannot reach the app at ${OMNI_URL} (${e.message}) — branch phones stay unsynced; ` +
+          `retrying every minute. If the app listens on another address (e.g. started with -H), ` +
+          `set OMNI_URL in .env.local or start it with -H 0.0.0.0.`
+      );
+    }
   }
 }
 setInterval(syncAllowed, 60_000);
@@ -108,8 +157,20 @@ client.on("message_create", async (msg) => {
     // always allowed — single-phone demo path
   } else if (msg.fromMe) {
     return; // your normal outgoing DMs to other people
-  } else if (allAllowed().length === 0 || !isAllowed(sender)) {
-    return; // incoming from a non-registered number (or demo mode) — ignore
+  } else if (allAllowed().length === 0) {
+    // Say WHY, once per message — a silent drop here cost hours of debugging.
+    console.log(
+      `[blocked] +${sender}: "${text}" — no branch phones are registered with the bridge. ` +
+        `Set BRIDGE_SECRET in .env.local (app + bridge, then restart both) so it reads the ` +
+        `Branches screen, or list numbers in WHATSAPP_ALLOWED_SENDERS.`
+    );
+    return;
+  } else if (!isAllowed(sender)) {
+    console.log(
+      `[blocked] +${sender}: "${text}" — this number is not a registered branch phone. ` +
+        `Add it to the branch on the Branches screen.`
+    );
+    return;
   }
 
   const from = String(msg.from || msg.to || "").split("@")[0];

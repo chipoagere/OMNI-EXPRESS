@@ -188,6 +188,15 @@ export function setIdVerified(userId: string, value: boolean): void {
   }
 }
 
+/** Link (or unlink) the branch a clerk account runs. */
+export function setUserBranch(userId: string, branchId: string | null): User | null {
+  const u = getUserById(userId);
+  if (!u) return null;
+  u.branchId = branchId;
+  persist();
+  return u;
+}
+
 // ---- Branches ----------------------------------------------------
 export function getBranches(): Branch[] {
   return store().branches;
