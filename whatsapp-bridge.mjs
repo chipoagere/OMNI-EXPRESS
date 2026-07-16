@@ -55,6 +55,10 @@ const WEBHOOK = `${OMNI_URL}/api/webhook/whatsapp`;
 // merged: the WHATSAPP_ALLOWED_SENDERS env (static) and — when BRIDGE_SECRET is
 // set — the app's own Branches screen via /api/bridge/allowed (live, re-synced
 // every minute, so adding a branch phone in the app needs no restart here).
+// PILOT MODE: accept texts from ANY number. Set WHATSAPP_ACCEPT_ALL="" before
+// go-live so only registered branch phones can record transactions.
+const ACCEPT_ALL = /^(1|true|yes)$/i.test(process.env.WHATSAPP_ACCEPT_ALL || "");
+
 const ENV_ALLOWED = (process.env.WHATSAPP_ALLOWED_SENDERS || "")
   .split(",")
   .map((n) => n.replace(/\D/g, ""))
@@ -101,6 +105,31 @@ const allAllowed = () => [...ENV_ALLOWED, ...appAllowed];
 const isAllowed = (digits) =>
   allAllowed().some((a) => a === digits || a.endsWith(digits) || digits.endsWith(a));
 
+// WhatsApp now hides many senders behind an anonymous "@lid" id (e.g.
+// 73603206914211@lid) whose digits are NOT a phone number, so allowlist checks
+// and branch routing would never match. Resolve lid -> real number, cached so
+// it costs one lookup per sender, not per message.
+const lidCache = new Map();
+async function realNumber(jid) {
+  const [raw, server] = String(jid || "").split("@");
+  const rawDigits = raw.replace(/\D/g, "");
+  if (server !== "lid") return rawDigits;
+  if (lidCache.has(rawDigits)) return lidCache.get(rawDigits);
+  try {
+    const [r] = await client.getContactLidAndPhone([jid]);
+    const phone = String(r?.pn || "").split("@")[0].replace(/\D/g, "");
+    if (phone) {
+      lidCache.set(rawDigits, phone);
+      console.log(`[lid] Resolved anonymous sender +${rawDigits} -> real number +${phone}`);
+      return phone;
+    }
+  } catch {
+    /* fall through to the raw digits below */
+  }
+  console.log(`[lid] Could not resolve +${rawDigits}@lid to a phone number — using the lid as-is.`);
+  return rawDigits;
+}
+
 const client = new Client({
   authStrategy: new LocalAuth({
     clientId: "omni",
@@ -129,7 +158,10 @@ client.on("ready", async () => {
   await syncAllowed();
   console.log(`\n✅ OMNI WhatsApp bridge is LIVE. Forwarding texts -> ${WEBHOOK}`);
   const n = allAllowed().length;
-  if (n) {
+  if (ACCEPT_ALL) {
+    console.log("PILOT MODE: accepting texts from ANY number (WHATSAPP_ACCEPT_ALL=true).");
+    console.log('Set WHATSAPP_ACCEPT_ALL="" in .env.local before go-live.\n');
+  } else if (n) {
     console.log(`Production mode: accepting texts from ${n} registered branch phone(s),`);
     console.log("plus your own \"Message Yourself\" chat. Statuses and others are ignored.\n");
   } else {
@@ -152,11 +184,13 @@ client.on("message_create", async (msg) => {
   if (text.startsWith("✅ OMNI")) return; // never re-process our own confirmations
 
   const isSelfNote = msg.fromMe && !!msg.from && msg.from === msg.to;
-  const sender = String(msg.author || msg.from || "").split("@")[0].replace(/\D/g, "");
+  const sender = await realNumber(msg.author || msg.from || "");
   if (isSelfNote) {
     // always allowed — single-phone demo path
   } else if (msg.fromMe) {
     return; // your normal outgoing DMs to other people
+  } else if (ACCEPT_ALL) {
+    // pilot mode — every sender is accepted; branch routing happens in the app
   } else if (allAllowed().length === 0) {
     // Say WHY, once per message — a silent drop here cost hours of debugging.
     console.log(
@@ -173,7 +207,9 @@ client.on("message_create", async (msg) => {
     return;
   }
 
-  const from = String(msg.from || msg.to || "").split("@")[0];
+  // Forward the RESOLVED number, not the raw jid — the app matches it against
+  // the branch's registered numbers, and a lid would never match there either.
+  const from = sender || String(msg.from || msg.to || "").split("@")[0];
   try {
     const res = await fetch(WEBHOOK, {
       method: "POST",
