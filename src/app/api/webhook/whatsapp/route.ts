@@ -18,9 +18,12 @@ import { usd } from "@/lib/format";
 
 /** Resolve which branch a message is for: the branch the AI named, else the
  *  branch named as the first word of the raw text. Undefined if neither. */
-function resolveBranch(named: string | null | undefined, rawText: string): Branch | undefined {
+async function resolveBranch(
+  named: string | null | undefined,
+  rawText: string
+): Promise<Branch | undefined> {
   if (named) {
-    const b = findBranchByName(named);
+    const b = await findBranchByName(named);
     if (b) return b;
   }
   const lead = (rawText || "").trim().split(/\s+/)[0];
@@ -36,10 +39,10 @@ const onlyDigits = (s: string) => (s || "").replace(/\D/g, "");
  * Branches screen), or an explicit number in WHATSAPP_ALLOWED_SENDERS. Off by
  * default so the demo keeps working; turn it on before going live.
  */
-function senderAllowed(from: string): boolean {
+async function senderAllowed(from: string): Promise<boolean> {
   if (process.env.WHATSAPP_ENFORCE_ALLOWLIST !== "true") return true;
-  if (findUserByPhone(from)) return true;
-  if (findBranchByAgentNumber(from)) return true;
+  if (await findUserByPhone(from)) return true;
+  if (await findBranchByAgentNumber(from)) return true;
   const d = onlyDigits(from);
   if (!d) return false;
   return (process.env.WHATSAPP_ALLOWED_SENDERS || "")
@@ -85,23 +88,24 @@ export async function POST(req: Request) {
     }
 
     const messages = parseMetaPayload(b);
-    const fallbackBranch = getBranches()[0]?.id ?? "";
+    const fallbackBranch = (await getBranches())[0]?.id ?? "";
     let ingested = 0;
     let rejected = 0;
     for (const msg of messages) {
       // Only registered branch numbers may move money (when enforcement is on).
-      if (!senderAllowed(msg.from)) {
+      if (!(await senderAllowed(msg.from))) {
         rejected += 1;
         continue;
       }
-      const owner = findUserByPhone(msg.from);
+      const owner = await findUserByPhone(msg.from);
       const parsed = await interpretMessage(msg.text);
       if (!parsed.ok) continue;
       // The message names its own branch ("Pomona received 500 ..."); fall back
       // to the sender's own branch (registered agent number or linked account),
       // then the first branch.
       const branch =
-        resolveBranch(parsed.branch, msg.text) ?? findBranchByAgentNumber(msg.from);
+        (await resolveBranch(parsed.branch, msg.text)) ??
+        (await findBranchByAgentNumber(msg.from));
       const branchId = branch?.id ?? owner?.branchId ?? fallbackBranch;
       // Trust the AI's names; for any fallback source re-read them from the text
       // (the heuristic can't tell the branch/customer/collector apart on its own).
@@ -112,7 +116,7 @@ export async function POST(req: Request) {
         parsed.type === "cash-out"
           ? (useAi ? parsed.collector?.trim() : "") || guessed.collector || null
           : null;
-      const tx = addWhatsAppTransaction({
+      const tx = await addWhatsAppTransaction({
         branchId,
         type: parsed.type!,
         counterparty,
@@ -145,15 +149,16 @@ export async function POST(req: Request) {
   }
   // The branch named in the message wins ("Pomona received 500 ..."); otherwise
   // the chosen default branch, then the clerk's own branch.
-  const named = resolveBranch(parsed.branch, String(b.message ?? ""));
+  const named = await resolveBranch(parsed.branch, String(b.message ?? ""));
   const chosen = String(b.branchId ?? "").trim();
+  const branches = await getBranches();
   const branchId =
     named?.id ||
-    (chosen && getBranches().some((br) => br.id === chosen) ? chosen : "") ||
+    (chosen && branches.some((br) => br.id === chosen) ? chosen : "") ||
     user.branchId ||
-    getBranches()[0]?.id ||
+    branches[0]?.id ||
     "";
-  const branchName = getBranches().find((br) => br.id === branchId)?.name ?? null;
+  const branchName = branches.find((br) => br.id === branchId)?.name ?? null;
   const guessed = guessParties(String(b.message ?? ""), named?.name, parsed.type);
   const useAi = parsed.source === "openrouter";
   const customerName =
@@ -162,7 +167,7 @@ export async function POST(req: Request) {
     parsed.type === "cash-out"
       ? (useAi ? parsed.collector?.trim() : "") || guessed.collector || null
       : null;
-  const tx = addWhatsAppTransaction({
+  const tx = await addWhatsAppTransaction({
     branchId,
     type: parsed.type!,
     counterparty: customerName,

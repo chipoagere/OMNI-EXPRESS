@@ -4,8 +4,14 @@ import { getSettings } from "@/lib/store";
 
 // Public shell for the legal pages (privacy, terms). No auth — people must be
 // able to read these before creating an account.
-export default function LegalLayout({ children }: { children: React.ReactNode }) {
-  const businessName = getSettings().businessName || "OMNI EXPRESS";
+
+// The business name comes from live settings, so these render per request
+// rather than being prerendered against a database that may not exist yet
+// at build time.
+export const dynamic = "force-dynamic";
+
+export default async function LegalLayout({ children }: { children: React.ReactNode }) {
+  const businessName = (await getSettings()).businessName || "OMNI EXPRESS";
   return (
     <div className="min-h-screen bg-bg text-fg">
       <header className="border-b border-border bg-surface-2">

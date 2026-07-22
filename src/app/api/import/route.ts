@@ -5,8 +5,7 @@ import { llmConfigured } from "@/lib/llm";
 import {
   findBranchByName,
   getBranches,
-  recordCollection,
-  recordDeposit,
+  importTransactions,
 } from "@/lib/store";
 import type { Branch } from "@/lib/types";
 
@@ -95,19 +94,22 @@ function csvHeaderMap(firstLine: string): Record<string, number> | null {
   };
 }
 
-function branchFromCell(cell: string | undefined, fallback: Branch | undefined): Branch | undefined {
+async function branchFromCell(
+  cell: string | undefined,
+  fallback: Branch | undefined
+): Promise<Branch | undefined> {
   if (cell) {
-    const b = findBranchByName(cell);
+    const b = await findBranchByName(cell);
     if (b) return b;
   }
   return fallback;
 }
 
-function parseCsvRow(
+async function parseCsvRow(
   line: string,
   map: Record<string, number>,
   fallbackBranch: Branch | undefined
-): ImportRow {
+): Promise<ImportRow> {
   const cells = splitCsvLine(line);
   const cell = (i: number) => (i >= 0 && i < cells.length ? cells[i] : "");
   const amount = Number(String(cell(map.amount)).replace(/[$,\s]/g, ""));
@@ -118,7 +120,7 @@ function parseCsvRow(
   const typeRaw = cell(map.type).toLowerCase();
   const kind: "deposit" | "collection" =
     /collect|out|withdraw|payout|paid/.test(typeRaw) ? "collection" : "deposit";
-  const branch = branchFromCell(cell(map.branch), fallbackBranch);
+  const branch = await branchFromCell(cell(map.branch), fallbackBranch);
   if (!branch) {
     return { line, ok: false, error: "No branch named and no default branch chosen.", source: "csv" };
   }
@@ -147,14 +149,14 @@ async function parseFreeLine(
 
   // Deterministic first: branch word + ledger grammar/keywords.
   const lead = rest.trim().split(/\s+/)[0];
-  let branch = lead ? findBranchByName(lead) : undefined;
+  let branch = lead ? await findBranchByName(lead) : undefined;
   let parsed = heuristicInterpret(rest);
   let via: ImportRow["source"] = "text";
 
   // AI only for lines the deterministic pass could not read.
   if (!parsed.ok && allowAi) {
     parsed = await interpretMessage(rest);
-    if (parsed.ok && parsed.branch) branch = findBranchByName(parsed.branch) ?? branch;
+    if (parsed.ok && parsed.branch) branch = (await findBranchByName(parsed.branch)) ?? branch;
     via = "ai";
   }
   if (!parsed.ok) {
@@ -199,7 +201,7 @@ export async function POST(req: Request) {
   const text = String(body.text ?? "");
   const commit = body.commit === true;
   const chosen = String(body.defaultBranchId ?? "");
-  const fallbackBranch = getBranches().find((b) => b.id === chosen);
+  const fallbackBranch = (await getBranches()).find((b) => b.id === chosen);
 
   const lines = text
     .split(/\r?\n/)
@@ -216,7 +218,7 @@ export async function POST(req: Request) {
   const map = csvHeaderMap(lines[0]);
   const rows: ImportRow[] = [];
   if (map) {
-    for (const line of lines.slice(1)) rows.push(parseCsvRow(line, map, fallbackBranch));
+    for (const line of lines.slice(1)) rows.push(await parseCsvRow(line, map, fallbackBranch));
   } else {
     const allowAi = llmConfigured();
     for (const line of lines) rows.push(await parseFreeLine(line, fallbackBranch, allowAi));
@@ -233,34 +235,19 @@ export async function POST(req: Request) {
     });
   }
 
-  // Commit: historical records arrive already-verified (they happened).
-  let imported = 0;
-  for (const r of good) {
-    const when = r.dateISO ? new Date(`${r.dateISO}T12:00:00`) : undefined;
-    if (r.kind === "deposit") {
-      recordDeposit({
-        branchId: r.branchId!,
-        customerName: r.customer!,
-        amount: r.amount!,
-        ownerId: user.id,
-        source: "import",
-        verified: true,
-        when,
-      });
-    } else {
-      recordCollection({
-        branchId: r.branchId!,
-        customerName: r.customer!,
-        collectorName: r.collector || r.customer!,
-        amount: r.amount!,
-        ownerId: user.id,
-        source: "import",
-        verified: true,
-        when,
-      });
-    }
-    imported += 1;
-  }
+  // Commit: historical records arrive already-verified (they happened). The
+  // whole batch lands in one write rather than one per row.
+  const imported = await importTransactions(
+    good.map((r) => ({
+      kind: r.kind!,
+      branchId: r.branchId!,
+      customerName: r.customer!,
+      collectorName: r.collector || r.customer!,
+      amount: r.amount!,
+      when: r.dateISO ? new Date(`${r.dateISO}T12:00:00`) : undefined,
+    })),
+    user.id
+  );
 
   return NextResponse.json({ ok: true, imported, skipped: rows.length - imported });
 }

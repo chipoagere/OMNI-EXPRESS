@@ -6,8 +6,8 @@ import TeamManager from "@/components/TeamManager";
 
 export default async function BranchesPage() {
   await requireRole(["MANAGER", "EXECUTIVE"]);
-  const { branches } = getLedger();
-  const clerks = getUsers().filter((u) => u.role === "USER");
+  const { branches } = await getLedger();
+  const clerks = (await getUsers()).filter((u) => u.role === "USER");
 
   return (
     <>

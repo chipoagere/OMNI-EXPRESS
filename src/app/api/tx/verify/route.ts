@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id, password } = await req.json().catch(() => ({}));
-  const tx = getTransaction(id);
+  const tx = await getTransaction(id);
   if (!tx) {
     return NextResponse.json({ error: "Transaction not found." }, { status: 404 });
   }
@@ -26,6 +26,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Incorrect account password." }, { status: 401 });
   }
 
-  verifyTransaction(id, "password");
+  await verifyTransaction(id, "password");
   return NextResponse.json({ ok: true });
 }

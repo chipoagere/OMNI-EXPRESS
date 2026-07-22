@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const { rows, metrics } = getLedger();
+  const { rows, metrics } = await getLedger();
   const result = await generateBriefing(k, metrics, rows);
   return NextResponse.json(result);
 }

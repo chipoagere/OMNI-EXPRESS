@@ -1,11 +1,22 @@
 // ============================================================
-// OMNI EXPRESS — shared server store, persisted to a JSON file so
-// branches, customers, accounts, passkeys, settings and the ledger
-// survive restarts. No database server required.
+// OMNI EXPRESS — shared server store: branches, customers, accounts,
+// passkeys, settings and the ledger.
+//
+// Persistence lives in ./db (Postgres when DATABASE_URL is set, otherwise a
+// local JSON file). Every function here is async because a serverless instance
+// holds no state between requests — it reads the ledger, acts, and writes back.
+//
+// Reads go through snapshot(), which is memoised for the lifetime of a single
+// request so a dashboard rendering six panels still costs one round trip.
+//
+// Writes go through mutate(), which re-reads the ledger, applies the change,
+// and commits only if nobody else wrote in between — retrying if they did.
+// Two clerks recording transactions on different instances at the same moment
+// can therefore never overwrite each other.
 // ============================================================
 
-import fs from "fs";
-import path from "path";
+import { cache } from "react";
+import { createBackend } from "./db";
 import { DEFAULT_SETTINGS } from "./constants";
 import { processLedger } from "./engine";
 import {
@@ -34,10 +45,7 @@ interface OmniStore {
   challenges: Record<string, string>; // userId -> current WebAuthn challenge
 }
 
-// Overridable so cloud deployments can point at a mounted persistent disk.
-const DATA_FILE =
-  process.env.OMNI_DATA_FILE || path.join(process.cwd(), "omni-data.json");
-const g = globalThis as unknown as { __omni?: OmniStore };
+const backend = createBackend<OmniStore>();
 
 /** An empty store: no branches, no customers, no transactions. The first-run
  *  setup wizard (/setup) creates the Owner account and the real data. */
@@ -56,264 +64,103 @@ function cleanState(): OmniStore {
   };
 }
 
-function load(): OmniStore {
-  try {
-    if (fs.existsSync(DATA_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(DATA_FILE, "utf8")) as Partial<OmniStore>;
-      // Pre-bank schema (no branches / settings / customers) — start clean.
-      if (!Array.isArray(parsed.branches) || !parsed.settings || !Array.isArray(parsed.customers)) {
-        const fresh = cleanState();
-        persistNow(fresh);
-        return fresh;
-      }
-      parsed.challenges ??= {};
-      parsed.custSeq ??= 100;
-      parsed.branchSeq ??= 100;
-      parsed.settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
-      for (const u of parsed.users ?? []) {
-        u.credentials ??= [];
-        u.idVerified ??= false;
-        u.branchId ??= null;
-      }
-      for (const b of parsed.branches ?? []) {
-        b.agentNumbers ??= [];
-      }
-      return parsed as OmniStore;
-    }
-  } catch {
-    // fall through to a fresh, empty store
+/** Bring a stored payload up to the current shape. Anything written by an
+ *  older build gets its missing fields filled in rather than crashing. */
+function migrate(parsed: Partial<OmniStore> | null): OmniStore | null {
+  if (!parsed) return null;
+  // Pre-bank schema (no branches / settings / customers) — start clean.
+  if (!Array.isArray(parsed.branches) || !parsed.settings || !Array.isArray(parsed.customers)) {
+    return null;
   }
+  parsed.challenges ??= {};
+  parsed.custSeq ??= 100;
+  parsed.branchSeq ??= 100;
+  parsed.settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+  for (const u of parsed.users ?? []) {
+    u.credentials ??= [];
+    u.idVerified ??= false;
+    u.branchId ??= null;
+  }
+  for (const b of parsed.branches ?? []) {
+    b.agentNumbers ??= [];
+  }
+  return parsed as OmniStore;
+}
+
+/** Read straight from the backend, seeding an empty ledger on first ever boot.
+ *  Always fresh — mutate() depends on this skipping every cache. */
+async function loadFresh(): Promise<{ state: OmniStore; version: number }> {
+  const stored = await backend.read();
+  const state = migrate(stored?.state ?? null);
+  if (state) return { state, version: stored!.version };
   const fresh = cleanState();
-  persistNow(fresh);
-  return fresh;
+  await backend.overwrite(fresh);
+  // Re-read so we commit against the version the backend actually assigned.
+  const seeded = await backend.read();
+  return { state: fresh, version: seeded?.version ?? 0 };
 }
 
-function persistNow(s: OmniStore): void {
-  const data = JSON.stringify(s, null, 2);
-  // Write to a temp file then atomically rename, so a crash or power cut
-  // mid-write can never leave a half-written, corrupt ledger on disk.
-  try {
-    const tmp = `${DATA_FILE}.tmp`;
-    fs.writeFileSync(tmp, data, "utf8");
-    fs.renameSync(tmp, DATA_FILE);
-  } catch {
-    // rename can fail on some filesystems (e.g. Windows if the target is
-    // locked); fall back to a direct write rather than losing the update.
+/** Request-scoped read cache. React's cache() dedupes per request, so the
+ *  panels of one page share a single load without ever leaking state between
+ *  two users' requests the way a module-level global would. */
+const snapshot = cache(async (): Promise<OmniStore> => (await loadFresh()).state);
+
+const MAX_WRITE_ATTEMPTS = 6;
+
+/**
+ * Apply `change` to the ledger atomically.
+ *
+ * `change` must be safe to run more than once: on a version conflict the whole
+ * function is replayed against freshly-loaded state, so it has to derive
+ * everything from the state it is handed rather than from a captured snapshot.
+ */
+async function mutate<T>(change: (s: OmniStore) => T): Promise<T> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt++) {
+    const { state, version } = await loadFresh();
+    const result = change(state);
     try {
-      fs.writeFileSync(DATA_FILE, data, "utf8");
-    } catch {
-      // best-effort; in-memory state remains authoritative for the session
+      if (await backend.write(state, version)) return result;
+    } catch (err) {
+      lastError = err;
     }
+    // Someone committed first. Back off briefly, then replay on their result.
+    await new Promise((r) => setTimeout(r, 25 * (attempt + 1)));
   }
-}
-
-function store(): OmniStore {
-  if (!g.__omni) g.__omni = load();
-  return g.__omni;
-}
-
-function persist(): void {
-  persistNow(store());
-}
-
-const digits = (s: string) => (s || "").replace(/\D/g, "");
-
-// ---- Users -------------------------------------------------------
-export function getUsers(): User[] {
-  return store().users;
-}
-
-export function findUserByEmail(email: string): User | undefined {
-  const e = email.trim().toLowerCase();
-  return store().users.find((u) => u.email.toLowerCase() === e);
-}
-
-export function getUserById(id: string): User | undefined {
-  return store().users.find((u) => u.id === id);
-}
-
-export function findUserByName(name: string): User | undefined {
-  const n = name.trim().toLowerCase();
-  return store().users.find((u) => u.name.toLowerCase() === n);
-}
-
-/** Match an inbound WhatsApp sender number to a linked account. */
-export function findUserByPhone(phone: string): User | undefined {
-  const d = digits(phone);
-  if (!d) return undefined;
-  return store().users.find((u) => {
-    const ud = digits(u.whatsapp);
-    return ud && (ud === d || ud.endsWith(d) || d.endsWith(ud));
-  });
-}
-
-export function userCount(): number {
-  return store().users.length;
-}
-
-export function createUser(input: {
-  name: string;
-  email: string;
-  passwordHash: string;
-  whatsapp: string;
-  nationalId: string;
-  branchId?: string | null;
-  role?: User["role"];
-}): User {
-  const s = store();
-  s.userSeq += 1;
-  const user: User = {
-    id: `usr_${s.userSeq}`,
-    email: input.email.trim().toLowerCase(),
-    passwordHash: input.passwordHash,
-    name: input.name.trim(),
-    role: input.role ?? "USER",
-    whatsapp: input.whatsapp.trim(),
-    nationalId: input.nationalId.trim(),
-    branchId: input.branchId ?? null,
-    credentials: [],
-    idVerified: false,
-    createdAt: Date.now(),
-  };
-  s.users.push(user);
-  persist();
-  return user;
-}
-
-export function setIdVerified(userId: string, value: boolean): void {
-  const u = getUserById(userId);
-  if (u) {
-    u.idVerified = value;
-    persist();
-  }
-}
-
-/** Link (or unlink) the branch a clerk account runs. */
-export function setUserBranch(userId: string, branchId: string | null): User | null {
-  const u = getUserById(userId);
-  if (!u) return null;
-  u.branchId = branchId;
-  persist();
-  return u;
-}
-
-// ---- Branches ----------------------------------------------------
-export function getBranches(): Branch[] {
-  return store().branches;
-}
-
-export function getBranchById(id: string): Branch | undefined {
-  return store().branches.find((b) => b.id === id);
-}
-
-/** Match a branch by its name or code from free text (e.g. the branch named
- *  at the start of a WhatsApp message). Case- and punctuation-insensitive. */
-const slug = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-export function findBranchByName(name: string): Branch | undefined {
-  const q = slug(name);
-  if (!q) return undefined;
-  return store().branches.find((b) => {
-    const n = slug(b.name);
-    const c = slug(b.code);
-    return n === q || c === q || (n.length >= 3 && (q.startsWith(n) || n.startsWith(q)));
-  });
-}
-
-/** Match a branch by one of its registered agent WhatsApp numbers. */
-export function findBranchByAgentNumber(phone: string): Branch | undefined {
-  const d = digits(phone);
-  if (!d) return undefined;
-  return store().branches.find((b) =>
-    (b.agentNumbers ?? []).some((n) => {
-      const nd = digits(n);
-      return nd && (nd === d || nd.endsWith(d) || d.endsWith(nd));
-    })
+  throw new Error(
+    "Could not save to the ledger after several attempts — the change was not applied.",
+    { cause: lastError }
   );
 }
 
-export function createBranch(input: {
-  name: string;
-  code?: string;
-  startingCash?: number;
-  agentNumbers?: string[];
-}): Branch {
-  const s = store();
-  s.branchSeq += 1;
-  const name = input.name.trim();
-  const branch: Branch = {
-    id: `brn_${s.branchSeq}`,
-    name,
-    code: (input.code?.trim() || name.slice(0, 3)).toUpperCase(),
-    startingCash: Number.isFinite(input.startingCash) ? Number(input.startingCash) : 0,
-    cap: null,
-    agentNumbers: (input.agentNumbers ?? []).map((n) => n.trim()).filter(Boolean),
-    createdAt: Date.now(),
-  };
-  s.branches.push(branch);
-  persist();
-  return branch;
+const digits = (s: string) => (s || "").replace(/\D/g, "");
+const slug = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// ============================================================
+// Lookups against an already-loaded state. These stay synchronous so that a
+// single mutate() can compose several of them inside one atomic write.
+// ============================================================
+
+function userById(s: OmniStore, id: string): User | undefined {
+  return s.users.find((u) => u.id === id);
 }
 
-export function updateBranch(
-  id: string,
-  patch: Partial<Pick<Branch, "name" | "code" | "startingCash" | "cap" | "agentNumbers">>
-): Branch | null {
-  const b = getBranchById(id);
-  if (!b) return null;
-  if (patch.name !== undefined) b.name = patch.name.trim();
-  if (patch.code !== undefined) b.code = patch.code.trim().toUpperCase();
-  if (patch.startingCash !== undefined) b.startingCash = Number(patch.startingCash) || 0;
-  if (patch.cap !== undefined) b.cap = patch.cap;
-  if (patch.agentNumbers !== undefined) {
-    b.agentNumbers = patch.agentNumbers.map((n) => n.trim()).filter(Boolean);
-  }
-  persist();
-  return b;
+function branchById(s: OmniStore, id: string): Branch | undefined {
+  return s.branches.find((b) => b.id === id);
 }
 
-/** Delete a branch — only when nothing in the ledger references it. */
-export function deleteBranch(id: string): { ok: boolean; error?: string } {
-  const s = store();
-  const used = s.transactions.some((t) => t.branchId === id || t.toBranchId === id);
-  if (used) return { ok: false, error: "This branch has transactions and cannot be deleted." };
-  const before = s.branches.length;
-  s.branches = s.branches.filter((b) => b.id !== id);
-  if (s.branches.length === before) return { ok: false, error: "Branch not found." };
-  for (const u of s.users) if (u.branchId === id) u.branchId = null;
-  persist();
-  return { ok: true };
-}
-
-// ---- Settings ----------------------------------------------------
-export function getSettings(): Settings {
-  return store().settings;
-}
-
-export function updateSettings(patch: Partial<Settings>): Settings {
-  const s = store();
-  s.settings = { ...s.settings, ...patch };
-  persist();
-  return s.settings;
-}
-
-// ---- Customers ---------------------------------------------------
-export function getCustomers(): Customer[] {
-  return store().customers;
-}
-
-export function getCustomerById(id: string): Customer | undefined {
-  return store().customers.find((c) => c.id === id);
-}
-
-export function findCustomerByName(name: string): Customer | undefined {
+function customerByName(s: OmniStore, name: string): Customer | undefined {
   const n = name.trim().toLowerCase();
-  return store().customers.find((c) => c.name.toLowerCase() === n);
+  return s.customers.find((c) => c.name.toLowerCase() === n);
 }
 
-export function findOrCreateCustomer(name: string, homeBranchId: string | null): Customer {
-  const existing = findCustomerByName(name);
+function findOrCreateCustomerIn(
+  s: OmniStore,
+  name: string,
+  homeBranchId: string | null
+): Customer {
+  const existing = customerByName(s, name);
   if (existing) return existing;
-  const s = store();
   s.custSeq += 1;
   const customer: Customer = {
     id: `cust_${s.custSeq}`,
@@ -324,38 +171,28 @@ export function findOrCreateCustomer(name: string, homeBranchId: string | null):
     createdAt: Date.now(),
   };
   s.customers.push(customer);
-  persist();
   return customer;
-}
-
-// ---- Transactions ------------------------------------------------
-export function getTransactions(): Transaction[] {
-  return store().transactions;
-}
-
-/** The fully-processed bank state (branch floats, customer balances,
- *  flags, balancing) in one call — what every dashboard reads. */
-export function getLedger(): LedgerResult {
-  return processLedger(getTransactions(), getBranches(), getCustomers(), getSettings());
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function pushTx(input: {
-  kind: TxKind;
-  branchId: string;
-  toBranchId?: string | null;
-  customerId?: string | null;
-  collectorName?: string | null;
-  amount: number;
-  fee?: number;
-  ownerId: string | null;
-  source: Transaction["source"];
-  verified?: boolean;
-  note?: string | null;
-  when?: Date; // historical imports carry their original date
-}): Transaction {
-  const s = store();
+function pushTxIn(
+  s: OmniStore,
+  input: {
+    kind: TxKind;
+    branchId: string;
+    toBranchId?: string | null;
+    customerId?: string | null;
+    collectorName?: string | null;
+    amount: number;
+    fee?: number;
+    ownerId: string | null;
+    source: Transaction["source"];
+    verified?: boolean;
+    note?: string | null;
+    when?: Date; // historical imports carry their original date
+  }
+): Transaction {
   s.txSeq += 1;
   const now = input.when ?? new Date();
   const hh = String(now.getHours()).padStart(2, "0");
@@ -382,11 +219,224 @@ function pushTx(input: {
     createdAt: input.when ? input.when.getTime() : Date.now(),
   };
   s.transactions.push(t);
-  persist();
   return t;
 }
 
-export function recordDeposit(input: {
+// ============================================================
+// Public API
+// ============================================================
+
+// ---- Users -------------------------------------------------------
+export async function getUsers(): Promise<User[]> {
+  return (await snapshot()).users;
+}
+
+export async function findUserByEmail(email: string): Promise<User | undefined> {
+  const e = email.trim().toLowerCase();
+  return (await snapshot()).users.find((u) => u.email.toLowerCase() === e);
+}
+
+export async function getUserById(id: string): Promise<User | undefined> {
+  return userById(await snapshot(), id);
+}
+
+export async function findUserByName(name: string): Promise<User | undefined> {
+  const n = name.trim().toLowerCase();
+  return (await snapshot()).users.find((u) => u.name.toLowerCase() === n);
+}
+
+/** Match an inbound WhatsApp sender number to a linked account. */
+export async function findUserByPhone(phone: string): Promise<User | undefined> {
+  const d = digits(phone);
+  if (!d) return undefined;
+  return (await snapshot()).users.find((u) => {
+    const ud = digits(u.whatsapp);
+    return ud && (ud === d || ud.endsWith(d) || d.endsWith(ud));
+  });
+}
+
+export async function userCount(): Promise<number> {
+  return (await snapshot()).users.length;
+}
+
+export async function createUser(input: {
+  name: string;
+  email: string;
+  passwordHash: string;
+  whatsapp: string;
+  nationalId: string;
+  branchId?: string | null;
+  role?: User["role"];
+}): Promise<User> {
+  return mutate((s) => {
+    s.userSeq += 1;
+    const user: User = {
+      id: `usr_${s.userSeq}`,
+      email: input.email.trim().toLowerCase(),
+      passwordHash: input.passwordHash,
+      name: input.name.trim(),
+      role: input.role ?? "USER",
+      whatsapp: input.whatsapp.trim(),
+      nationalId: input.nationalId.trim(),
+      branchId: input.branchId ?? null,
+      credentials: [],
+      idVerified: false,
+      createdAt: Date.now(),
+    };
+    s.users.push(user);
+    return user;
+  });
+}
+
+export async function setIdVerified(userId: string, value: boolean): Promise<void> {
+  await mutate((s) => {
+    const u = userById(s, userId);
+    if (u) u.idVerified = value;
+  });
+}
+
+/** Link (or unlink) the branch a clerk account runs. */
+export async function setUserBranch(userId: string, branchId: string | null): Promise<User | null> {
+  return mutate((s) => {
+    const u = userById(s, userId);
+    if (!u) return null;
+    u.branchId = branchId;
+    return u;
+  });
+}
+
+// ---- Branches ----------------------------------------------------
+export async function getBranches(): Promise<Branch[]> {
+  return (await snapshot()).branches;
+}
+
+export async function getBranchById(id: string): Promise<Branch | undefined> {
+  return branchById(await snapshot(), id);
+}
+
+/** Match a branch by its name or code from free text (e.g. the branch named
+ *  at the start of a WhatsApp message). Case- and punctuation-insensitive. */
+export async function findBranchByName(name: string): Promise<Branch | undefined> {
+  const q = slug(name);
+  if (!q) return undefined;
+  return (await snapshot()).branches.find((b) => {
+    const n = slug(b.name);
+    const c = slug(b.code);
+    return n === q || c === q || (n.length >= 3 && (q.startsWith(n) || n.startsWith(q)));
+  });
+}
+
+/** Match a branch by one of its registered agent WhatsApp numbers. */
+export async function findBranchByAgentNumber(phone: string): Promise<Branch | undefined> {
+  const d = digits(phone);
+  if (!d) return undefined;
+  return (await snapshot()).branches.find((b) =>
+    (b.agentNumbers ?? []).some((n) => {
+      const nd = digits(n);
+      return nd && (nd === d || nd.endsWith(d) || d.endsWith(nd));
+    })
+  );
+}
+
+export async function createBranch(input: {
+  name: string;
+  code?: string;
+  startingCash?: number;
+  agentNumbers?: string[];
+}): Promise<Branch> {
+  return mutate((s) => {
+    s.branchSeq += 1;
+    const name = input.name.trim();
+    const branch: Branch = {
+      id: `brn_${s.branchSeq}`,
+      name,
+      code: (input.code?.trim() || name.slice(0, 3)).toUpperCase(),
+      startingCash: Number.isFinite(input.startingCash) ? Number(input.startingCash) : 0,
+      cap: null,
+      agentNumbers: (input.agentNumbers ?? []).map((n) => n.trim()).filter(Boolean),
+      createdAt: Date.now(),
+    };
+    s.branches.push(branch);
+    return branch;
+  });
+}
+
+export async function updateBranch(
+  id: string,
+  patch: Partial<Pick<Branch, "name" | "code" | "startingCash" | "cap" | "agentNumbers">>
+): Promise<Branch | null> {
+  return mutate((s) => {
+    const b = branchById(s, id);
+    if (!b) return null;
+    if (patch.name !== undefined) b.name = patch.name.trim();
+    if (patch.code !== undefined) b.code = patch.code.trim().toUpperCase();
+    if (patch.startingCash !== undefined) b.startingCash = Number(patch.startingCash) || 0;
+    if (patch.cap !== undefined) b.cap = patch.cap;
+    if (patch.agentNumbers !== undefined) {
+      b.agentNumbers = patch.agentNumbers.map((n) => n.trim()).filter(Boolean);
+    }
+    return b;
+  });
+}
+
+/** Delete a branch — only when nothing in the ledger references it. */
+export async function deleteBranch(id: string): Promise<{ ok: boolean; error?: string }> {
+  return mutate((s) => {
+    const used = s.transactions.some((t) => t.branchId === id || t.toBranchId === id);
+    if (used) return { ok: false, error: "This branch has transactions and cannot be deleted." };
+    const before = s.branches.length;
+    s.branches = s.branches.filter((b) => b.id !== id);
+    if (s.branches.length === before) return { ok: false, error: "Branch not found." };
+    for (const u of s.users) if (u.branchId === id) u.branchId = null;
+    return { ok: true };
+  });
+}
+
+// ---- Settings ----------------------------------------------------
+export async function getSettings(): Promise<Settings> {
+  return (await snapshot()).settings;
+}
+
+export async function updateSettings(patch: Partial<Settings>): Promise<Settings> {
+  return mutate((s) => {
+    s.settings = { ...s.settings, ...patch };
+    return s.settings;
+  });
+}
+
+// ---- Customers ---------------------------------------------------
+export async function getCustomers(): Promise<Customer[]> {
+  return (await snapshot()).customers;
+}
+
+export async function getCustomerById(id: string): Promise<Customer | undefined> {
+  return (await snapshot()).customers.find((c) => c.id === id);
+}
+
+export async function findCustomerByName(name: string): Promise<Customer | undefined> {
+  return customerByName(await snapshot(), name);
+}
+
+export async function findOrCreateCustomer(
+  name: string,
+  homeBranchId: string | null
+): Promise<Customer> {
+  return mutate((s) => findOrCreateCustomerIn(s, name, homeBranchId));
+}
+
+// ---- Transactions ------------------------------------------------
+export async function getTransactions(): Promise<Transaction[]> {
+  return (await snapshot()).transactions;
+}
+
+/** The fully-processed bank state (branch floats, customer balances,
+ *  flags, balancing) in one call — what every dashboard reads. */
+export async function getLedger(): Promise<LedgerResult> {
+  const s = await snapshot();
+  return processLedger(s.transactions, s.branches, s.customers, s.settings);
+}
+
+export async function recordDeposit(input: {
   branchId: string;
   customerName: string;
   amount: number;
@@ -394,22 +444,26 @@ export function recordDeposit(input: {
   source?: Transaction["source"];
   verified?: boolean;
   when?: Date;
-}): Transaction {
-  const customer = findOrCreateCustomer(input.customerName, input.branchId);
-  return pushTx({
-    kind: "deposit",
-    branchId: input.branchId,
-    customerId: customer.id,
-    amount: input.amount,
-    fee: getSettings().flatFee,
-    ownerId: input.ownerId,
-    source: input.source ?? "app",
-    verified: input.verified ?? false,
-    when: input.when,
+}): Promise<Transaction> {
+  // Customer creation and the transaction commit together: a deposit can never
+  // land without its customer, and a retry can never duplicate one.
+  return mutate((s) => {
+    const customer = findOrCreateCustomerIn(s, input.customerName, input.branchId);
+    return pushTxIn(s, {
+      kind: "deposit",
+      branchId: input.branchId,
+      customerId: customer.id,
+      amount: input.amount,
+      fee: s.settings.flatFee,
+      ownerId: input.ownerId,
+      source: input.source ?? "app",
+      verified: input.verified ?? false,
+      when: input.when,
+    });
   });
 }
 
-export function recordCollection(input: {
+export async function recordCollection(input: {
   branchId: string;
   customerName: string;
   collectorName: string;
@@ -418,50 +472,124 @@ export function recordCollection(input: {
   source?: Transaction["source"];
   verified?: boolean;
   when?: Date;
-}): Transaction {
-  const customer = findOrCreateCustomer(input.customerName, input.branchId);
-  return pushTx({
-    kind: "collection",
-    branchId: input.branchId,
-    customerId: customer.id,
-    collectorName: input.collectorName,
-    amount: input.amount,
-    ownerId: input.ownerId,
-    source: input.source ?? "app",
-    verified: input.verified ?? false,
-    when: input.when,
+}): Promise<Transaction> {
+  return mutate((s) => {
+    const customer = findOrCreateCustomerIn(s, input.customerName, input.branchId);
+    return pushTxIn(s, {
+      kind: "collection",
+      branchId: input.branchId,
+      customerId: customer.id,
+      collectorName: input.collectorName,
+      amount: input.amount,
+      ownerId: input.ownerId,
+      source: input.source ?? "app",
+      verified: input.verified ?? false,
+      when: input.when,
+    });
   });
 }
 
-export function recordTransfer(input: {
+export async function recordTransfer(input: {
   fromBranchId: string;
   toBranchId: string;
   amount: number;
   ownerId: string | null;
   source?: Transaction["source"];
   verified?: boolean;
-}): Transaction {
-  return pushTx({
-    kind: "transfer",
-    branchId: input.fromBranchId,
-    toBranchId: input.toBranchId,
-    amount: input.amount,
-    ownerId: input.ownerId,
-    source: input.source ?? "app",
-    verified: input.verified ?? true,
+}): Promise<Transaction> {
+  return mutate((s) =>
+    pushTxIn(s, {
+      kind: "transfer",
+      branchId: input.fromBranchId,
+      toBranchId: input.toBranchId,
+      amount: input.amount,
+      ownerId: input.ownerId,
+      source: input.source ?? "app",
+      verified: input.verified ?? true,
+    })
+  );
+}
+
+// ---- Funds-checked payouts ---------------------------------------
+//
+// A payout must not be able to overdraw. Checking the balance in the route and
+// then writing in a second step is a race: two clerks paying the same customer
+// at the same moment would both read the old balance and both be allowed.
+// These run the check and the write inside one atomic mutation instead, so the
+// second one sees the first one's transaction and is refused.
+
+export type PayoutRefusal =
+  | { ok: false; reason: "no-account" }
+  | { ok: false; reason: "insufficient"; available: number };
+
+export async function recordCollectionChecked(input: {
+  branchId: string;
+  customerName: string;
+  collectorName: string;
+  amount: number;
+  ownerId: string | null;
+}): Promise<{ ok: true; tx: Transaction; remaining: number } | PayoutRefusal> {
+  return mutate((s) => {
+    const customer = customerByName(s, input.customerName);
+    if (!customer) return { ok: false as const, reason: "no-account" as const };
+
+    const ledger = processLedger(s.transactions, s.branches, s.customers, s.settings);
+    const available = ledger.customers.find((c) => c.customer.id === customer.id)?.balance ?? 0;
+    if (input.amount > available) {
+      return { ok: false as const, reason: "insufficient" as const, available };
+    }
+
+    const tx = pushTxIn(s, {
+      kind: "collection",
+      branchId: input.branchId,
+      customerId: customer.id,
+      collectorName: input.collectorName,
+      amount: input.amount,
+      ownerId: input.ownerId,
+      source: "app",
+      verified: false, // the collector's identity is confirmed in the queue
+    });
+    return { ok: true as const, tx, remaining: available - input.amount };
+  });
+}
+
+export async function recordTransferChecked(input: {
+  fromBranchId: string;
+  toBranchId: string;
+  amount: number;
+  ownerId: string | null;
+}): Promise<
+  { ok: true; tx: Transaction } | { ok: false; reason: "insufficient"; available: number }
+> {
+  return mutate((s) => {
+    const ledger = processLedger(s.transactions, s.branches, s.customers, s.settings);
+    const held = ledger.branches.find((b) => b.branch.id === input.fromBranchId)?.float ?? 0;
+    if (input.amount > held) {
+      return { ok: false as const, reason: "insufficient" as const, available: held };
+    }
+    const tx = pushTxIn(s, {
+      kind: "transfer",
+      branchId: input.fromBranchId,
+      toBranchId: input.toBranchId,
+      amount: input.amount,
+      ownerId: input.ownerId,
+      source: "app",
+      verified: true,
+    });
+    return { ok: true as const, tx };
   });
 }
 
 /** Ingestion bridge: a parsed WhatsApp message becomes a deposit (cash-in)
  *  or a collection (cash-out) at the sender's branch. */
-export function addWhatsAppTransaction(input: {
+export async function addWhatsAppTransaction(input: {
   branchId: string;
   type: TxType;
   counterparty: string | null;
   amount: number;
   ownerId: string | null;
   collectorName?: string | null;
-}): Transaction {
+}): Promise<Transaction> {
   const name = input.counterparty?.trim() || "Walk-in customer";
   if (input.type === "cash-in") {
     return recordDeposit({
@@ -482,65 +610,114 @@ export function addWhatsAppTransaction(input: {
   });
 }
 
-export function getTransaction(id: string): Transaction | undefined {
-  return store().transactions.find((t) => t.id === id);
+/** Bulk history import. Every row is written in a single commit — a 2,000-line
+ *  import is one round trip rather than 2,000, and it is all-or-nothing, so a
+ *  failure part-way through cannot leave a half-imported ledger. */
+export async function importTransactions(
+  entries: Array<{
+    kind: "deposit" | "collection";
+    branchId: string;
+    customerName: string;
+    collectorName?: string | null;
+    amount: number;
+    when?: Date;
+  }>,
+  ownerId: string | null
+): Promise<number> {
+  if (!entries.length) return 0;
+  return mutate((s) => {
+    for (const e of entries) {
+      const customer = findOrCreateCustomerIn(s, e.customerName, e.branchId);
+      pushTxIn(s, {
+        kind: e.kind,
+        branchId: e.branchId,
+        customerId: customer.id,
+        collectorName:
+          e.kind === "collection" ? e.collectorName || e.customerName : null,
+        amount: e.amount,
+        fee: e.kind === "deposit" ? s.settings.flatFee : 0,
+        ownerId,
+        source: "import",
+        verified: true, // historical records already happened
+        when: e.when,
+      });
+    }
+    return entries.length;
+  });
 }
 
-export function verifyTransaction(id: string, method: VerifyMethod): Transaction | null {
-  const t = getTransaction(id);
-  if (!t) return null;
-  t.verified = true;
-  t.verifyMethod = method;
-  persist();
-  return t;
+export async function getTransaction(id: string): Promise<Transaction | undefined> {
+  return (await snapshot()).transactions.find((t) => t.id === id);
+}
+
+export async function verifyTransaction(
+  id: string,
+  method: VerifyMethod
+): Promise<Transaction | null> {
+  return mutate((s) => {
+    const t = s.transactions.find((x) => x.id === id);
+    if (!t) return null;
+    t.verified = true;
+    t.verifyMethod = method;
+    return t;
+  });
 }
 
 // ---- WebAuthn ----------------------------------------------------
-export function setChallenge(userId: string, challenge: string): void {
-  store().challenges[userId] = challenge;
-  persist();
+export async function setChallenge(userId: string, challenge: string): Promise<void> {
+  await mutate((s) => {
+    s.challenges[userId] = challenge;
+  });
 }
 
-export function getChallenge(userId: string): string | undefined {
-  return store().challenges[userId];
+export async function getChallenge(userId: string): Promise<string | undefined> {
+  // Deliberately uncached: the challenge is written by the immediately
+  // preceding request, which may have been served by another instance.
+  const { state } = await loadFresh();
+  return state.challenges[userId];
 }
 
-export function clearChallenge(userId: string): void {
-  delete store().challenges[userId];
-  persist();
+export async function clearChallenge(userId: string): Promise<void> {
+  await mutate((s) => {
+    delete s.challenges[userId];
+  });
 }
 
-export function addCredential(userId: string, cred: StoredCredential): void {
-  const u = getUserById(userId);
-  if (!u) return;
-  u.credentials = u.credentials.filter((c) => c.id !== cred.id);
-  u.credentials.push(cred);
-  persist();
+export async function addCredential(userId: string, cred: StoredCredential): Promise<void> {
+  await mutate((s) => {
+    const u = userById(s, userId);
+    if (!u) return;
+    u.credentials = u.credentials.filter((c) => c.id !== cred.id);
+    u.credentials.push(cred);
+  });
 }
 
-export function updateCredentialCounter(userId: string, credId: string, counter: number): void {
-  const u = getUserById(userId);
-  const c = u?.credentials.find((x) => x.id === credId);
-  if (c) {
-    c.counter = counter;
-    persist();
-  }
+export async function updateCredentialCounter(
+  userId: string,
+  credId: string,
+  counter: number
+): Promise<void> {
+  await mutate((s) => {
+    const c = userById(s, userId)?.credentials.find((x) => x.id === credId);
+    if (c) c.counter = counter;
+  });
 }
 
-export function resetStore(): void {
-  g.__omni = cleanState();
-  persistNow(g.__omni);
+export async function resetStore(): Promise<void> {
+  await backend.overwrite(cleanState());
 }
 
 /**
  * Start fresh for production: wipe every branch, customer and transaction
- * (all the demo/mock data) while keeping ONLY the account that asked, so the
- * owner stays signed in and can add the real branches next.
+ * while keeping ONLY the account that asked, so the owner stays signed in and
+ * can add the real branches next.
  */
-export function factoryReset(keepUserId: string): void {
-  const keep = getUserById(keepUserId);
-  const fresh = cleanState();
-  if (keep) fresh.users.push(keep);
-  g.__omni = fresh;
-  persistNow(fresh);
+export async function factoryReset(keepUserId: string): Promise<void> {
+  await mutate((s) => {
+    const keep = userById(s, keepUserId);
+    const fresh = cleanState();
+    if (keep) fresh.users.push(keep);
+    // Replace the contents in place so the commit stays version-checked.
+    Object.assign(s, fresh);
+  });
 }

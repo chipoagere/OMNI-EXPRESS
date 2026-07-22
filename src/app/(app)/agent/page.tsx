@@ -6,7 +6,7 @@ import AgentConsole from "./AgentConsole";
 
 export default async function AgentPage() {
   const user = await requireRole(["USER"]);
-  const ledger = getLedger();
+  const ledger = await getLedger();
   const summary = ledger.branches.find((b) => b.branch.id === user.branchId);
 
   if (!user.branchId || !summary) {

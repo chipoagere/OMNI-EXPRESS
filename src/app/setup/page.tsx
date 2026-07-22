@@ -7,13 +7,13 @@ import SetupWizard from "./SetupWizard";
 // at step 1 and creates the owner account. Once accounts exist, only the owner
 // can be here, and only until setup is finished.
 export default async function SetupPage() {
-  const settings = getSettings();
+  const settings = await getSettings();
   const user = await getCurrentUser();
 
   if (settings.setupComplete) {
     redirect(user ? roleHome(user.role) : "/login");
   }
-  if (userCount() > 0) {
+  if ((await userCount()) > 0) {
     if (!user) redirect("/login");
     if (user.role !== "EXECUTIVE") redirect(roleHome(user.role));
   }
@@ -29,7 +29,7 @@ export default async function SetupPage() {
         flagThreshold: settings.flagThreshold,
         flagPhone: settings.flagPhone,
       }}
-      branches={getBranches().map((b) => ({
+      branches={(await getBranches()).map((b) => ({
         id: b.id,
         name: b.name,
         code: b.code,

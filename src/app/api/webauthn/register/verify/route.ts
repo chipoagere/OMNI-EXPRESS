@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { response } = await req.json().catch(() => ({}));
-  const expectedChallenge = getChallenge(user.id);
+  const expectedChallenge = await getChallenge(user.id);
   if (!expectedChallenge) {
     return NextResponse.json({ error: "No challenge in progress." }, { status: 400 });
   }
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     }
 
     const cred = verification.registrationInfo.credential;
-    addCredential(user.id, {
+    await addCredential(user.id, {
       id: cred.id,
       publicKey: isoBase64URL.fromBuffer(cred.publicKey),
       counter: cred.counter,
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
       label: "Passkey",
       createdAt: Date.now(),
     });
-    clearChallenge(user.id);
+    await clearChallenge(user.id);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json(

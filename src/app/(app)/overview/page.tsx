@@ -11,7 +11,7 @@ import { BranchCards, BalancingPanel } from "@/components/bank";
 // Recording, customers, flags and settings each have their own page.
 export default async function OverviewPage() {
   await requireRole(["MANAGER", "EXECUTIVE"]);
-  const { branches, metrics } = getLedger();
+  const { branches, metrics } = await getLedger();
 
   return (
     <>

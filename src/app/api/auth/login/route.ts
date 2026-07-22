@@ -12,7 +12,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const user = findUserByEmail(String(email));
+  const user = await findUserByEmail(String(email));
   if (!user || !bcrypt.compareSync(String(password), user.passwordHash)) {
     return NextResponse.json(
       { error: "Invalid email or password." },

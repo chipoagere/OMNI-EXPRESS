@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { findCustomerByName, getBranchById, getLedger, getSettings, recordCollection } from "@/lib/store";
+import { getBranchById, getSettings, recordCollectionChecked } from "@/lib/store";
 import { sendWhatsApp } from "@/lib/whatsapp";
 import { usd } from "@/lib/format";
 
@@ -23,33 +23,27 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Enter an amount greater than zero." }, { status: 400 });
   }
 
-  const customer = findCustomerByName(name);
-  if (!customer) {
-    return NextResponse.json(
-      { error: `No account for ${name}. Take a deposit first before paying out.` },
-      { status: 400 }
-    );
-  }
-  const ledger = getLedger();
-  const summary = ledger.customers.find((c) => c.customer.id === customer.id);
-  const available = summary?.balance ?? 0;
-  if (amt > available) {
-    return NextResponse.json(
-      { error: `${name} only has ${usd(available)} available.` },
-      { status: 400 }
-    );
-  }
-
-  const settings = getSettings();
-  const branch = getBranchById(user.branchId);
-  const tx = recordCollection({
+  // The balance check and the payout happen in one atomic step, so two clerks
+  // paying the same customer at once cannot both be allowed through.
+  const result = await recordCollectionChecked({
     branchId: user.branchId,
     customerName: name,
     collectorName: collector,
     amount: amt,
     ownerId: user.id,
-    verified: false, // confirm the collector's identity in the queue
   });
+
+  if (!result.ok) {
+    const error =
+      result.reason === "no-account"
+        ? `No account for ${name}. Take a deposit first before paying out.`
+        : `${name} only has ${usd(result.available)} available.`;
+    return NextResponse.json({ error }, { status: 400 });
+  }
+
+  const { tx, remaining } = result;
+  const settings = await getSettings();
+  const branch = await getBranchById(user.branchId);
 
   if (amt > settings.flagThreshold && settings.flagPhone) {
     void sendWhatsApp(
@@ -58,5 +52,5 @@ export async function POST(req: Request) {
     );
   }
 
-  return NextResponse.json({ ok: true, tx, remaining: available - amt });
+  return NextResponse.json({ ok: true, tx, remaining });
 }

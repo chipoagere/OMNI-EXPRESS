@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getBranchById, getLedger, recordTransfer } from "@/lib/store";
+import { getBranchById, recordTransferChecked } from "@/lib/store";
 import { usd } from "@/lib/format";
 
 // Move physical cash from this branch to another branch.
@@ -13,7 +13,7 @@ export async function POST(req: Request) {
 
   const { toBranchId, amount } = await req.json().catch(() => ({}));
   const amt = Number(amount);
-  const to = getBranchById(String(toBranchId ?? ""));
+  const to = await getBranchById(String(toBranchId ?? ""));
   if (!to) return NextResponse.json({ error: "Choose a branch to send the cash to." }, { status: 400 });
   if (to.id === user.branchId) {
     return NextResponse.json({ error: "Pick a different branch." }, { status: 400 });
@@ -22,23 +22,21 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Enter an amount greater than zero." }, { status: 400 });
   }
 
-  const ledger = getLedger();
-  const mine = ledger.branches.find((b) => b.branch.id === user.branchId);
-  const held = mine?.float ?? 0;
-  if (amt > held) {
-    return NextResponse.json(
-      { error: `Your branch only holds ${usd(held)} in cash right now.` },
-      { status: 400 }
-    );
-  }
-
-  const tx = recordTransfer({
+  // Float check and the transfer commit together — a branch cannot send cash
+  // it no longer holds because a concurrent payout drained it.
+  const result = await recordTransferChecked({
     fromBranchId: user.branchId,
     toBranchId: to.id,
     amount: amt,
     ownerId: user.id,
-    verified: true,
   });
 
-  return NextResponse.json({ ok: true, tx, toBranch: to.name });
+  if (!result.ok) {
+    return NextResponse.json(
+      { error: `Your branch only holds ${usd(result.available)} in cash right now.` },
+      { status: 400 }
+    );
+  }
+
+  return NextResponse.json({ ok: true, tx: result.tx, toBranch: to.name });
 }

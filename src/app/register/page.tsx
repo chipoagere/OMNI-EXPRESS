@@ -5,9 +5,9 @@ import RegisterClient from "./RegisterClient";
 // Reads live store state (first-run redirect, business name) on every request.
 export const dynamic = "force-dynamic";
 
-export default function RegisterPage() {
+export default async function RegisterPage() {
   // A clean install is set up through the wizard, not self-registration.
-  if (userCount() === 0) redirect("/setup");
+  if ((await userCount()) === 0) redirect("/setup");
 
-  return <RegisterClient businessName={getSettings().businessName || "OMNI EXPRESS"} />;
+  return <RegisterClient businessName={(await getSettings()).businessName || "OMNI EXPRESS"} />;
 }

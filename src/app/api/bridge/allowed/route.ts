@@ -15,10 +15,10 @@ export async function GET(req: Request) {
   const given = req.headers.get("x-bridge-secret") ?? "";
   if (given !== secret) return new Response("Forbidden", { status: 403 });
 
-  const numbers = getBranches().flatMap((b) => b.agentNumbers ?? []);
+  const numbers = (await getBranches()).flatMap((b) => b.agentNumbers ?? []);
   return NextResponse.json({
     ok: true,
     numbers,
-    omniNumber: getSettings().omniNumber || null,
+    omniNumber: (await getSettings()).omniNumber || null,
   });
 }

@@ -31,8 +31,8 @@ export default async function DayEndPage({
   const today = new Date().toISOString().slice(0, 10);
   const dateISO = date && ISO_DATE.test(date) ? date : today;
 
-  const ledger = getLedger();
-  const report = dayEndReport(ledger.rows, getBranches(), dateISO);
+  const ledger = await getLedger();
+  const report = dayEndReport(ledger.rows, await getBranches(), dateISO);
   const t = report.totals;
   const allConfirmed = t.unconfirmedCount === 0;
 

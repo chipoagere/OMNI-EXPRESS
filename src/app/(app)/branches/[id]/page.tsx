@@ -16,12 +16,12 @@ export default async function BranchDashboardPage({
 }) {
   await requireRole(["MANAGER", "EXECUTIVE"]);
   const { id } = await params;
-  const ledger = getLedger();
+  const ledger = await getLedger();
   const summary = ledger.branches.find((b) => b.branch.id === id);
   if (!summary) notFound();
 
   const rows = branchLedger(ledger.rows, id, summary.branch.startingCash);
-  const clerks = getUsers().filter((u) => u.role === "USER" && u.branchId === id);
+  const clerks = (await getUsers()).filter((u) => u.role === "USER" && u.branchId === id);
   const unconfirmed = rows.filter((r) => !r.verified).length;
 
   return (

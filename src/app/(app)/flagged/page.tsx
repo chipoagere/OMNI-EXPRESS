@@ -5,8 +5,8 @@ import FlaggedPanel from "@/components/FlaggedPanel";
 
 export default async function FlaggedPage() {
   await requireRole(["MANAGER", "EXECUTIVE"]);
-  const { rows } = getLedger();
-  const settings = getSettings();
+  const { rows } = await getLedger();
+  const settings = await getSettings();
 
   return (
     <>

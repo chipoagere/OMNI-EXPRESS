@@ -23,10 +23,10 @@ export async function POST(req: Request) {
   });
 
   if (result.ok) {
-    setIdVerified(user.id, true);
+    await setIdVerified(user.id, true);
 
     if (txId) {
-      const tx = getTransaction(String(txId));
+      const tx = await getTransaction(String(txId));
       if (!tx) return NextResponse.json({ error: "Transaction not found." }, { status: 404 });
       if (user.role === "USER" && tx.ownerId !== user.id) {
         return NextResponse.json(
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
           { status: 403 }
         );
       }
-      verifyTransaction(tx.id, "document");
+      await verifyTransaction(tx.id, "document");
     }
   }
 

@@ -9,7 +9,7 @@ import PrintButton from "@/components/PrintButton";
 export default async function BranchSheetPage({ params }: { params: Promise<{ id: string }> }) {
   await requireUser();
   const { id } = await params;
-  const ledger = getLedger();
+  const ledger = await getLedger();
   const summary = ledger.branches.find((b) => b.branch.id === id);
 
   if (!summary) {

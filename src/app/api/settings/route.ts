@@ -43,6 +43,6 @@ export async function POST(req: Request) {
     patch.setupComplete = body.setupComplete === true;
   }
 
-  const settings = updateSettings(patch);
-  return NextResponse.json({ ok: true, settings: settings ?? getSettings() });
+  const settings = await updateSettings(patch);
+  return NextResponse.json({ ok: true, settings: settings ?? (await getSettings()) });
 }

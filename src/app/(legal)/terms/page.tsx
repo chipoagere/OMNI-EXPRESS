@@ -6,8 +6,10 @@ export const metadata: Metadata = { title: "Terms of Service" };
 
 // Plain-language terms for the service. A working template: have a Zimbabwean
 // lawyer review it before public launch.
-export default function TermsPage() {
-  const s = getSettings();
+export const dynamic = "force-dynamic";
+
+export default async function TermsPage() {
+  const s = await getSettings();
   const name = s.businessName || "OMNI EXPRESS";
   const updated = "15 July 2026";
 

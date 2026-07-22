@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   }
 
   const { name, email, password, whatsapp, nationalId } = parsed.data;
-  if (findUserByEmail(email)) {
+  if (await findUserByEmail(email)) {
     return NextResponse.json(
       { error: "An account with that email already exists." },
       { status: 409 }
@@ -32,13 +32,13 @@ export async function POST(req: Request) {
 
   // First-run setup: on a fresh (non-demo) install the very first account to
   // register becomes the Owner, who then adds branches and staff in Settings.
-  const user = createUser({
+  const user = await createUser({
     name,
     email,
     passwordHash: bcrypt.hashSync(password, 10),
     whatsapp,
     nationalId,
-    role: userCount() === 0 ? "EXECUTIVE" : "USER",
+    role: (await userCount()) === 0 ? "EXECUTIVE" : "USER",
   });
 
   await createSession({ userId: user.id, role: user.role });

@@ -14,7 +14,7 @@ async function requireManager() {
 export async function GET() {
   const user = await requireManager();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-  return NextResponse.json({ branches: getBranches() });
+  return NextResponse.json({ branches: await getBranches() });
 }
 
 export async function POST(req: Request) {
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   if (!Number.isFinite(startingCash) || startingCash < 0) {
     return NextResponse.json({ error: "Starting cash must be zero or more." }, { status: 400 });
   }
-  const branch = createBranch({
+  const branch = await createBranch({
     name,
     code: body.code ? String(body.code) : undefined,
     startingCash,
@@ -59,7 +59,7 @@ export async function PATCH(req: Request) {
   if (body.agentNumbers !== undefined) {
     patch.agentNumbers = Array.isArray(body.agentNumbers) ? body.agentNumbers.map(String) : [];
   }
-  const branch = updateBranch(id, patch);
+  const branch = await updateBranch(id, patch);
   if (!branch) return NextResponse.json({ error: "Branch not found." }, { status: 404 });
   return NextResponse.json({ ok: true, branch });
 }
@@ -69,7 +69,7 @@ export async function DELETE(req: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
 
   const body = await req.json().catch(() => ({}));
-  const res = deleteBranch(String(body.id ?? ""));
+  const res = await deleteBranch(String(body.id ?? ""));
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: 400 });
   return NextResponse.json({ ok: true });
 }

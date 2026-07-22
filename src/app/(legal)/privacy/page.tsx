@@ -6,8 +6,10 @@ export const metadata: Metadata = { title: "Privacy Policy" };
 // Plain-language privacy policy describing what THIS app actually collects.
 // It is a working template: have a Zimbabwean lawyer review it before going
 // live, and fill in the contact details in Settings/below.
-export default function PrivacyPage() {
-  const name = getSettings().businessName || "OMNI EXPRESS";
+export const dynamic = "force-dynamic";
+
+export default async function PrivacyPage() {
+  const name = (await getSettings()).businessName || "OMNI EXPRESS";
   const updated = "15 July 2026";
 
   const S = ({ title, children }: { title: string; children: React.ReactNode }) => (

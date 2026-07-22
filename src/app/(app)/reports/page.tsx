@@ -27,7 +27,7 @@ function dailyAggregates(rows: ProcessedTransaction[]): DayAgg[] {
 
 export default async function ReportsPage() {
   await requireRole(["EXECUTIVE"]);
-  const { rows, metrics } = getLedger();
+  const { rows, metrics } = await getLedger();
   const days = dailyAggregates(rows);
   const maxVol = Math.max(1, ...days.map((d) => d.cashIn + d.cashOut));
   const mixTotal = metrics.cashInCount + metrics.cashOutCount || 1;

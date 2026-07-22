@@ -5,7 +5,7 @@ import ImportPanel from "@/components/ImportPanel";
 
 export default async function ImportPage() {
   await requireRole(["MANAGER", "EXECUTIVE"]);
-  const branches = getBranches();
+  const branches = await getBranches();
 
   return (
     <>

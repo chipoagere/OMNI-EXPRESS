@@ -12,6 +12,6 @@ export async function POST(req: Request) {
   const q = String(question ?? "").trim();
   if (!q) return NextResponse.json({ error: "Ask a question first." }, { status: 400 });
 
-  const result = await answerInsight(q, getLedger());
+  const result = await answerInsight(q, await getLedger());
   return NextResponse.json(result);
 }

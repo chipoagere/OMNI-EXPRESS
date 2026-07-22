@@ -20,9 +20,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Enter an amount greater than zero." }, { status: 400 });
   }
 
-  const settings = getSettings();
-  const branch = getBranchById(user.branchId);
-  const tx = recordDeposit({
+  const settings = await getSettings();
+  const branch = await getBranchById(user.branchId);
+  const tx = await recordDeposit({
     branchId: user.branchId,
     customerName: name,
     amount: amt,

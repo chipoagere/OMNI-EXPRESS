@@ -6,7 +6,7 @@ import { userCount } from "@/lib/store";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  if (userCount() === 0) redirect("/setup");
+  if ((await userCount()) === 0) redirect("/setup");
   const user = await getCurrentUser();
   if (user) redirect(roleHome(user.role));
   redirect("/login");

@@ -6,7 +6,7 @@ import DangerZone from "@/components/DangerZone";
 
 export default async function SettingsPage() {
   await requireRole(["MANAGER", "EXECUTIVE"]);
-  const settings = getSettings();
+  const settings = await getSettings();
 
   return (
     <>

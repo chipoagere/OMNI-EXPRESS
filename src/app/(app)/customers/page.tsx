@@ -5,7 +5,7 @@ import CustomersPanel from "@/components/CustomersPanel";
 
 export default async function CustomersPage() {
   await requireRole(["MANAGER", "EXECUTIVE"]);
-  const { customers } = getLedger();
+  const { customers } = await getLedger();
 
   return (
     <>

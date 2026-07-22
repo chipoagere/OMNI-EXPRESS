@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { response, txId } = await req.json().catch(() => ({}));
-  const expectedChallenge = getChallenge(user.id);
+  const expectedChallenge = await getChallenge(user.id);
   if (!expectedChallenge) {
     return NextResponse.json({ error: "No challenge in progress." }, { status: 400 });
   }
@@ -45,12 +45,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Biometric check failed." }, { status: 401 });
     }
 
-    updateCredentialCounter(user.id, cred.id, verification.authenticationInfo.newCounter);
-    clearChallenge(user.id);
+    await updateCredentialCounter(user.id, cred.id, verification.authenticationInfo.newCounter);
+    await clearChallenge(user.id);
 
     // Optionally release a transaction on a successful biometric assertion.
     if (txId) {
-      const tx = getTransaction(String(txId));
+      const tx = await getTransaction(String(txId));
       if (!tx) return NextResponse.json({ error: "Transaction not found." }, { status: 404 });
       if (user.role === "USER" && tx.ownerId !== user.id) {
         return NextResponse.json(
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
           { status: 403 }
         );
       }
-      verifyTransaction(tx.id, "passkey");
+      await verifyTransaction(tx.id, "passkey");
     }
 
     return NextResponse.json({ ok: true, verified: true });

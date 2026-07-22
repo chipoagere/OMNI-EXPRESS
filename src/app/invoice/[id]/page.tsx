@@ -8,7 +8,7 @@ import PrintButton from "@/components/PrintButton";
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   await requireUser();
   const { id } = await params;
-  const { rows } = getLedger();
+  const { rows } = await getLedger();
   const tx = rows.find((r) => r.id === id && r.kind === "deposit");
 
   if (!tx) {

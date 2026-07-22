@@ -19,6 +19,6 @@ export async function POST(req: Request) {
     );
   }
 
-  factoryReset(user.id);
+  await factoryReset(user.id);
   return NextResponse.json({ ok: true });
 }

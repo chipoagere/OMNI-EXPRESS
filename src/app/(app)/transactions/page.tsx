@@ -7,7 +7,7 @@ import MessageIngest from "@/components/MessageIngest";
 // Everything recorded, plus the one place to record a new message by hand.
 export default async function TransactionsPage() {
   await requireRole(["MANAGER", "EXECUTIVE"]);
-  const { rows, branches } = getLedger();
+  const { rows, branches } = await getLedger();
 
   return (
     <>

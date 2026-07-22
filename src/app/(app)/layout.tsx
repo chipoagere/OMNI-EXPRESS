@@ -34,7 +34,7 @@ export default async function AppLayout({
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const settings = getSettings();
+  const settings = await getSettings();
   // The owner finishes the first-run wizard before using the dashboards.
   if (!settings.setupComplete && user.role === "EXECUTIVE") redirect("/setup");
 

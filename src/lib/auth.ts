@@ -60,7 +60,7 @@ export async function getSession(): Promise<SessionPayload | null> {
 export async function getCurrentUser(): Promise<User | null> {
   const session = await getSession();
   if (!session) return null;
-  return getUserById(session.userId) ?? null;
+  return (await getUserById(session.userId)) ?? null;
 }
 
 /** Server-component guard: redirect to login when unauthenticated. */

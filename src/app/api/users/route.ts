@@ -16,7 +16,7 @@ export async function PATCH(req: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
 
   const body = await req.json().catch(() => ({}));
-  const target = getUserById(String(body.id ?? ""));
+  const target = await getUserById(String(body.id ?? ""));
   if (!target) {
     return NextResponse.json({ error: "Account not found." }, { status: 404 });
   }
@@ -29,10 +29,10 @@ export async function PATCH(req: Request) {
 
   const branchId =
     body.branchId === null || body.branchId === "" ? null : String(body.branchId);
-  if (branchId && !getBranchById(branchId)) {
+  if (branchId && !(await getBranchById(branchId))) {
     return NextResponse.json({ error: "Branch not found." }, { status: 400 });
   }
 
-  setUserBranch(target.id, branchId);
+  await setUserBranch(target.id, branchId);
   return NextResponse.json({ ok: true, user: { id: target.id, branchId } });
 }

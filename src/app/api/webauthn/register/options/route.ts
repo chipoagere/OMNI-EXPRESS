@@ -25,6 +25,6 @@ export async function POST() {
     },
   });
 
-  setChallenge(user.id, options.challenge);
+  await setChallenge(user.id, options.challenge);
   return NextResponse.json(options);
 }
