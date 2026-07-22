@@ -184,6 +184,24 @@ function fileBackend<T>(): Backend<T> {
 
 export const usingPostgres = Boolean(process.env.DATABASE_URL);
 
+/** Vercel, and serverless hosts generally, give each request a throwaway
+ *  container with a read-only disk. The file backend cannot work there: the
+ *  first write fails with EROFS and every balance would live only in the RAM
+ *  of one short-lived instance. Fail loudly and specifically instead — an
+ *  unconfigured database must never look like a working ledger. */
+function assertBackendUsable(): void {
+  const serverless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  if (serverless && !usingPostgres) {
+    throw new Error(
+      "DATABASE_URL is not set. OMNI is running on a serverless host, where the " +
+        "filesystem is read-only and per-instance, so the JSON file store cannot " +
+        "be used — transactions would be lost. Attach a Postgres database " +
+        "(Vercel dashboard -> Storage -> Create Database -> Neon) and redeploy."
+    );
+  }
+}
+
 export function createBackend<T>(): Backend<T> {
+  assertBackendUsable();
   return usingPostgres ? postgresBackend<T>() : fileBackend<T>();
 }
